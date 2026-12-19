@@ -1,0 +1,132 @@
+name: Deploy iOS to TestFlight
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+env:
+  SCHEME: LeanQuest
+  PROJECT: LeanQuest.xcodeproj
+  BUNDLE_ID: com.cindy.LeanQuest
+  APP_DISPLAY_NAME: LeanQuest
+  TEAM_ID: G52H23284U
+
+jobs:
+  build-and-upload:
+    name: Archive, Cloud Sign & Upload to TestFlight
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Select Latest Installed Xcode
+        run: |
+          LATEST_XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+          echo "Selecting Xcode: $LATEST_XCODE"
+          sudo xcode-select -s "$LATEST_XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Stage App Store Connect API Key (.p8)
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+        run: |
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          KEY_PATH="$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          printf '%s\n' "$ASC_API_KEY_P8" > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+          echo "ASC_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+
+      - name: Ensure Bundle ID, Check App Record & Compute Build Number
+        id: asc
+        env:
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+        run: |
+          python3 scripts/asc_helper.py ensure-bundle-id "$BUNDLE_ID" "$APP_DISPLAY_NAME"
+
+          set +e
+          python3 scripts/asc_helper.py check-app "$BUNDLE_ID"
+          CHECK_EXIT=$?
+          set -e
+
+          if [ "$CHECK_EXIT" -eq 0 ]; then
+            echo "app_exists=true" >> "$GITHUB_OUTPUT"
+          elif [ "$CHECK_EXIT" -eq 3 ]; then
+            echo "app_exists=false" >> "$GITHUB_OUTPUT"
+          else
+            exit "$CHECK_EXIT"
+          fi
+
+          NEXT_BUILD=$(python3 scripts/asc_helper.py next-build-number "$BUNDLE_ID")
+          echo "Next CFBundleVersion: $NEXT_BUILD"
+          echo "build_number=$NEXT_BUILD" >> "$GITHUB_OUTPUT"
+
+      - name: Archive iOS Release (Unsigned)
+        run: |
+          xcodebuild archive \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/${SCHEME}.xcarchive" \
+            CURRENT_PROJECT_VERSION="${{ steps.asc.outputs.build_number }}" \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Export Signed IPA via Apple Cloud Signing
+        env:
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+        run: |
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/${SCHEME}.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist ExportOptions.plist \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          ls -lh "$RUNNER_TEMP/export"
+
+      - name: Upload IPA to TestFlight & Ensure Internal Testers
+        if: steps.asc.outputs.app_exists == 'true'
+        env:
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+        run: |
+          IPA_FILE=$(find "$RUNNER_TEMP/export" -name "*.ipa" | head -n 1)
+          echo "Uploading IPA: $IPA_FILE"
+          xcrun altool --upload-app \
+            -f "$IPA_FILE" \
+            -t ios \
+            --apiKey "$ASC_KEY_ID" \
+            --apiIssuer "$ASC_ISSUER_ID"
+          python3 scripts/asc_helper.py ensure-internal-group "$BUNDLE_ID" "Internal Testers"
+
+      - name: Prompt One-Time App Store Connect Record Creation
+        if: steps.asc.outputs.app_exists != 'true'
+        run: |
+          echo "::notice title=Ready for TestFlight::Release build & Apple Cloud Signing SUCCEEDED! Bundle ID '$BUNDLE_ID' is already registered. Complete the one-time 15-second step in App Store Connect: My Apps -> '+' -> New App -> select Bundle ID '$BUNDLE_ID', Name '$APP_DISPLAY_NAME', SKU 'leanquest-ios', then re-run this workflow!"
+          {
+            echo "## ✅ iOS Release Archive & Apple Cloud Signing Succeeded!"
+            echo ""
+            echo "Bundle ID \`$BUNDLE_ID\` has been automatically registered in App Store Connect, and the signed \`.ipa\` compiled cleanly."
+            echo ""
+            echo "### One-Time 15-Second Step Required"
+            echo "1. Open [App Store Connect → Apps](https://appstoreconnect.apple.com/apps)."
+            echo "2. Click **+** → **New App** → select **iOS**."
+            echo "3. Choose the pre-registered Bundle ID: \`$BUNDLE_ID\`."
+            echo "4. Enter Name: **LeanQuest** (or **LeanQuest - Lean 4 证明工坊**), Primary Language: **Simplified Chinese**, SKU: \`leanquest-ios\`."
+            echo "5. Click **Create**, then click **Re-run all jobs** on this workflow to upload automatically to TestFlight!"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Clean Up Private Key
+        if: always()
+        run: rm -rf "$HOME/.appstoreconnect"

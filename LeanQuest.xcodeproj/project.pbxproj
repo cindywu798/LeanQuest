@@ -1,0 +1,604 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		61005EB81BB31FAB8C64DAA9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 72341D8F8D34CA496125233E /* Assets.xcassets */; };
+		31CD876FE9968C3A40F886DF /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71623B593BE0CD0C0080066A /* ContentView.swift */; };
+		39CD0FDD898CFF5A5B9A465A /* CurriculumData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 264266744BB7695577D84E99 /* CurriculumData.swift */; };
+		B2C78A2B23DBEFEF1E037E48 /* TacticCatalogData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 071A1B5BF1518A68E2B1F9F4 /* TacticCatalogData.swift */; };
+		DBE189C27BC88DCD66276C13 /* LeanExpressionParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F189ED3813F868B8B8F4D10 /* LeanExpressionParser.swift */; };
+		93CF5B5295A25272EBE43A0A /* LeanProofEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84176446152CAC3CE8232952 /* LeanProofEngine.swift */; };
+		D68C1979D665778A181A242A /* LeanSyntaxHighlighter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3C8B607EF7EFDEDD42B8EA9 /* LeanSyntaxHighlighter.swift */; };
+		B8D6167A3026C4FB3C06D53B /* LeanQuestApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86C89C787737A222FD178C28 /* LeanQuestApp.swift */; };
+		E5ACB648467069D44BB1802F /* LeanModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 218EDF805C520661A2033C28 /* LeanModels.swift */; };
+		AAA05AA86F7338C648830B3E /* ProofState.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBB234B1C2B72CF332C19430 /* ProofState.swift */; };
+		907EA5C1AE4F245D95809F74 /* TacticReference.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA36324A731A7D70B82E25F7 /* TacticReference.swift */; };
+		9348AB27837FA53217D36FD1 /* UserProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3FED2E6667790EEFA79F440 /* UserProgress.swift */; };
+		A75848D4DD761DE31414DCD9 /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F404293C7EF27EF9A67BE261 /* AppStore.swift */; };
+		C29E2EBCBCF93E13C094DCEA /* LessonSessionViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64B15D8C5498B73A0EB766AE /* LessonSessionViewModel.swift */; };
+		1EE3638474CFBEE513C2FC65 /* CodeHighlightView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 543D4825165BC46E9C480E63 /* CodeHighlightView.swift */; };
+		E49B2BC93F4A9C5222FA41F5 /* ConfettiCelebrationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6C07B765CA8DE86054D4120 /* ConfettiCelebrationView.swift */; };
+		D5D3B0F22E5C97EFC200A4D1 /* PlatformHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD541238F7CBB8A5E1C28282 /* PlatformHelpers.swift */; };
+		A27ED6A3EE238F76EFD2D686 /* LearnMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20E85CAD5244E94463049AC2 /* LearnMapView.swift */; };
+		0B27415842BFF4A66E2F241D /* LessonDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4438B20E8FED88BC61E6A163 /* LessonDetailView.swift */; };
+		D3461FE95D6DD16C16168939 /* ProgressDashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6F4970ACC8E815C78B9C806 /* ProgressDashboardView.swift */; };
+		E4151ABAFCE4BF27C096C4AA /* InfoviewPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7D1B480EF69ADC30994F28B /* InfoviewPanel.swift */; };
+		93E2160C5B6E8E8E7BCF80C3 /* LeanSymbolToolbar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8688D143897EA3D588EB3505 /* LeanSymbolToolbar.swift */; };
+		7550E2FDF06B4C6D471D0103 /* ProofSandboxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFA6094E14522C069517C019 /* ProofSandboxView.swift */; };
+		9814365F0413850A299BBA50 /* ProofWorkbenchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79CBB95F0526A6595DAE6C43 /* ProofWorkbenchView.swift */; };
+		6D5E04E9767CD6D604467AE0 /* TacticBuilderBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = D050611EFC546012141EF4F2 /* TacticBuilderBar.swift */; };
+		0A8A795C9300C2AEB2544E9F /* TacticReferenceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA0A7A490845EA1F320258BF /* TacticReferenceView.swift */; };
+		B2F63ACDE4B1B47CE4B65E47 /* ProofEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BB66F6C4BA8376CED5D24F2 /* ProofEngineTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		8EE151E35951C1197BBAA764 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 43CE39E79E80F122F3C8D857 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AD833CE413F818BDA4E17002;
+			remoteInfo = LeanQuest;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		71623B593BE0CD0C0080066A /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		264266744BB7695577D84E99 /* CurriculumData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurriculumData.swift; sourceTree = "<group>"; };
+		071A1B5BF1518A68E2B1F9F4 /* TacticCatalogData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TacticCatalogData.swift; sourceTree = "<group>"; };
+		2F189ED3813F868B8B8F4D10 /* LeanExpressionParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeanExpressionParser.swift; sourceTree = "<group>"; };
+		84176446152CAC3CE8232952 /* LeanProofEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeanProofEngine.swift; sourceTree = "<group>"; };
+		D3C8B607EF7EFDEDD42B8EA9 /* LeanSyntaxHighlighter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeanSyntaxHighlighter.swift; sourceTree = "<group>"; };
+		86C89C787737A222FD178C28 /* LeanQuestApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeanQuestApp.swift; sourceTree = "<group>"; };
+		218EDF805C520661A2033C28 /* LeanModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeanModels.swift; sourceTree = "<group>"; };
+		FBB234B1C2B72CF332C19430 /* ProofState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProofState.swift; sourceTree = "<group>"; };
+		AA36324A731A7D70B82E25F7 /* TacticReference.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TacticReference.swift; sourceTree = "<group>"; };
+		B3FED2E6667790EEFA79F440 /* UserProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserProgress.swift; sourceTree = "<group>"; };
+		F404293C7EF27EF9A67BE261 /* AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStore.swift; sourceTree = "<group>"; };
+		64B15D8C5498B73A0EB766AE /* LessonSessionViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonSessionViewModel.swift; sourceTree = "<group>"; };
+		543D4825165BC46E9C480E63 /* CodeHighlightView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodeHighlightView.swift; sourceTree = "<group>"; };
+		B6C07B765CA8DE86054D4120 /* ConfettiCelebrationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfettiCelebrationView.swift; sourceTree = "<group>"; };
+		CD541238F7CBB8A5E1C28282 /* PlatformHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformHelpers.swift; sourceTree = "<group>"; };
+		20E85CAD5244E94463049AC2 /* LearnMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LearnMapView.swift; sourceTree = "<group>"; };
+		4438B20E8FED88BC61E6A163 /* LessonDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonDetailView.swift; sourceTree = "<group>"; };
+		B6F4970ACC8E815C78B9C806 /* ProgressDashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressDashboardView.swift; sourceTree = "<group>"; };
+		B7D1B480EF69ADC30994F28B /* InfoviewPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InfoviewPanel.swift; sourceTree = "<group>"; };
+		8688D143897EA3D588EB3505 /* LeanSymbolToolbar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeanSymbolToolbar.swift; sourceTree = "<group>"; };
+		EFA6094E14522C069517C019 /* ProofSandboxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProofSandboxView.swift; sourceTree = "<group>"; };
+		79CBB95F0526A6595DAE6C43 /* ProofWorkbenchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProofWorkbenchView.swift; sourceTree = "<group>"; };
+		D050611EFC546012141EF4F2 /* TacticBuilderBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TacticBuilderBar.swift; sourceTree = "<group>"; };
+		DA0A7A490845EA1F320258BF /* TacticReferenceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TacticReferenceView.swift; sourceTree = "<group>"; };
+		5BB66F6C4BA8376CED5D24F2 /* ProofEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProofEngineTests.swift; sourceTree = "<group>"; };
+		72341D8F8D34CA496125233E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		1E453B84B2925B6F624A2FD3 /* LeanQuest.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = LeanQuest.entitlements; sourceTree = "<group>"; };
+		6434A576EB062C1E1B058E23 /* LeanQuest.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LeanQuest.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		95F4512863EB62FF62D5BE1B /* LeanQuestTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LeanQuestTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		5838C08192F3F4AD09682BFC /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		863B541E871CD179F155F837 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		17ABC538ADC9379768EDEBFA /* Data */ = {
+			isa = PBXGroup;
+			children = (
+				264266744BB7695577D84E99 /* CurriculumData.swift */,
+				071A1B5BF1518A68E2B1F9F4 /* TacticCatalogData.swift */,
+			);
+			path = Data;
+			sourceTree = "<group>";
+		};
+		93D346E01DEE6F9064A6BA78 /* Engine */ = {
+			isa = PBXGroup;
+			children = (
+				2F189ED3813F868B8B8F4D10 /* LeanExpressionParser.swift */,
+				84176446152CAC3CE8232952 /* LeanProofEngine.swift */,
+				D3C8B607EF7EFDEDD42B8EA9 /* LeanSyntaxHighlighter.swift */,
+			);
+			path = Engine;
+			sourceTree = "<group>";
+		};
+		43F24453D66728261D434385 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				218EDF805C520661A2033C28 /* LeanModels.swift */,
+				FBB234B1C2B72CF332C19430 /* ProofState.swift */,
+				AA36324A731A7D70B82E25F7 /* TacticReference.swift */,
+				B3FED2E6667790EEFA79F440 /* UserProgress.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		5E7D127D908BFBDB124FF045 /* ViewModels */ = {
+			isa = PBXGroup;
+			children = (
+				F404293C7EF27EF9A67BE261 /* AppStore.swift */,
+				64B15D8C5498B73A0EB766AE /* LessonSessionViewModel.swift */,
+			);
+			path = ViewModels;
+			sourceTree = "<group>";
+		};
+		1D6169F1B414743127ACB8F0 /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				543D4825165BC46E9C480E63 /* CodeHighlightView.swift */,
+				B6C07B765CA8DE86054D4120 /* ConfettiCelebrationView.swift */,
+				CD541238F7CBB8A5E1C28282 /* PlatformHelpers.swift */,
+			);
+			path = Components;
+			sourceTree = "<group>";
+		};
+		858C901E4D83C1F79DAC9269 /* Learn */ = {
+			isa = PBXGroup;
+			children = (
+				20E85CAD5244E94463049AC2 /* LearnMapView.swift */,
+				4438B20E8FED88BC61E6A163 /* LessonDetailView.swift */,
+			);
+			path = Learn;
+			sourceTree = "<group>";
+		};
+		4836F00C38B25A8B302271EC /* Progress */ = {
+			isa = PBXGroup;
+			children = (
+				B6F4970ACC8E815C78B9C806 /* ProgressDashboardView.swift */,
+			);
+			path = Progress;
+			sourceTree = "<group>";
+		};
+		06D96B66E75B9F3E48E4ACF4 /* ProofWorkbench */ = {
+			isa = PBXGroup;
+			children = (
+				B7D1B480EF69ADC30994F28B /* InfoviewPanel.swift */,
+				8688D143897EA3D588EB3505 /* LeanSymbolToolbar.swift */,
+				EFA6094E14522C069517C019 /* ProofSandboxView.swift */,
+				79CBB95F0526A6595DAE6C43 /* ProofWorkbenchView.swift */,
+				D050611EFC546012141EF4F2 /* TacticBuilderBar.swift */,
+			);
+			path = ProofWorkbench;
+			sourceTree = "<group>";
+		};
+		3BFD32E93DCC662E4C5E5D77 /* Reference */ = {
+			isa = PBXGroup;
+			children = (
+				DA0A7A490845EA1F320258BF /* TacticReferenceView.swift */,
+			);
+			path = Reference;
+			sourceTree = "<group>";
+		};
+		086E025D85784BC0AE5AB391 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				1D6169F1B414743127ACB8F0 /* Components */,
+				858C901E4D83C1F79DAC9269 /* Learn */,
+				4836F00C38B25A8B302271EC /* Progress */,
+				06D96B66E75B9F3E48E4ACF4 /* ProofWorkbench */,
+				3BFD32E93DCC662E4C5E5D77 /* Reference */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		5BC65EF4D92F1FCAE89F4E76 /* LeanQuest */ = {
+			isa = PBXGroup;
+			children = (
+				17ABC538ADC9379768EDEBFA /* Data */,
+				93D346E01DEE6F9064A6BA78 /* Engine */,
+				43F24453D66728261D434385 /* Models */,
+				5E7D127D908BFBDB124FF045 /* ViewModels */,
+				086E025D85784BC0AE5AB391 /* Views */,
+				72341D8F8D34CA496125233E /* Assets.xcassets */,
+				71623B593BE0CD0C0080066A /* ContentView.swift */,
+				1E453B84B2925B6F624A2FD3 /* LeanQuest.entitlements */,
+				86C89C787737A222FD178C28 /* LeanQuestApp.swift */,
+			);
+			path = LeanQuest;
+			sourceTree = "<group>";
+		};
+		3419E0284E8E8A0D71568F39 /* LeanQuestTests */ = {
+			isa = PBXGroup;
+			children = (
+				5BB66F6C4BA8376CED5D24F2 /* ProofEngineTests.swift */,
+			);
+			path = LeanQuestTests;
+			sourceTree = "<group>";
+		};
+		07A051B174F217F4C781EFEF /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				3419E0284E8E8A0D71568F39 /* LeanQuestTests */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		F0D4B02D54F784655AD7C178 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				6434A576EB062C1E1B058E23 /* LeanQuest.app */,
+				95F4512863EB62FF62D5BE1B /* LeanQuestTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		EB7DF3CF1FCC2435BF2DC3EA = {
+			isa = PBXGroup;
+			children = (
+				5BC65EF4D92F1FCAE89F4E76 /* LeanQuest */,
+				07A051B174F217F4C781EFEF /* Tests */,
+				F0D4B02D54F784655AD7C178 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		AD833CE413F818BDA4E17002 /* LeanQuest */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E2AA9BB8074F82CC7A077FF1 /* Build configuration list for PBXNativeTarget "LeanQuest" */;
+			buildPhases = (
+				738A7E62025A9595937F6C44 /* Sources */,
+				5838C08192F3F4AD09682BFC /* Frameworks */,
+				485363D6BEE8829F64449D3C /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LeanQuest;
+			productName = LeanQuest;
+			productReference = 6434A576EB062C1E1B058E23 /* LeanQuest.app */;
+			productType = "com.apple.product-type.application";
+		};
+		D878D6F8EB1E2AF7711048FE /* LeanQuestTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8945764AC3501D520A1EBF80 /* Build configuration list for PBXNativeTarget "LeanQuestTests" */;
+			buildPhases = (
+				1B3A7AB83A442C6693C14203 /* Sources */,
+				863B541E871CD179F155F837 /* Frameworks */,
+				337D0DF7BDB094F42A6D18B5 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				37515BBE49C556C1C18D7DC2 /* PBXTargetDependency */,
+			);
+			name = LeanQuestTests;
+			productName = LeanQuestTests;
+			productReference = 95F4512863EB62FF62D5BE1B /* LeanQuestTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		43CE39E79E80F122F3C8D857 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1540;
+				LastUpgradeCheck = 1540;
+				TargetAttributes = {
+					AD833CE413F818BDA4E17002 = {
+						CreatedOnToolsVersion = 15.4;
+					};
+					D878D6F8EB1E2AF7711048FE = {
+						CreatedOnToolsVersion = 15.4;
+						TestTargetID = AD833CE413F818BDA4E17002;
+					};
+				};
+			};
+			buildConfigurationList = 919F8C26C5A9899319748E88 /* Build configuration list for PBXProject "LeanQuest" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				"zh-Hans",
+				en,
+				Base,
+			);
+			mainGroup = EB7DF3CF1FCC2435BF2DC3EA;
+			productRefGroup = F0D4B02D54F784655AD7C178 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				AD833CE413F818BDA4E17002 /* LeanQuest */,
+				D878D6F8EB1E2AF7711048FE /* LeanQuestTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		485363D6BEE8829F64449D3C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				61005EB81BB31FAB8C64DAA9 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		337D0DF7BDB094F42A6D18B5 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		738A7E62025A9595937F6C44 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				31CD876FE9968C3A40F886DF /* ContentView.swift in Sources */,
+				39CD0FDD898CFF5A5B9A465A /* CurriculumData.swift in Sources */,
+				B2C78A2B23DBEFEF1E037E48 /* TacticCatalogData.swift in Sources */,
+				DBE189C27BC88DCD66276C13 /* LeanExpressionParser.swift in Sources */,
+				93CF5B5295A25272EBE43A0A /* LeanProofEngine.swift in Sources */,
+				D68C1979D665778A181A242A /* LeanSyntaxHighlighter.swift in Sources */,
+				B8D6167A3026C4FB3C06D53B /* LeanQuestApp.swift in Sources */,
+				E5ACB648467069D44BB1802F /* LeanModels.swift in Sources */,
+				AAA05AA86F7338C648830B3E /* ProofState.swift in Sources */,
+				907EA5C1AE4F245D95809F74 /* TacticReference.swift in Sources */,
+				9348AB27837FA53217D36FD1 /* UserProgress.swift in Sources */,
+				A75848D4DD761DE31414DCD9 /* AppStore.swift in Sources */,
+				C29E2EBCBCF93E13C094DCEA /* LessonSessionViewModel.swift in Sources */,
+				1EE3638474CFBEE513C2FC65 /* CodeHighlightView.swift in Sources */,
+				E49B2BC93F4A9C5222FA41F5 /* ConfettiCelebrationView.swift in Sources */,
+				D5D3B0F22E5C97EFC200A4D1 /* PlatformHelpers.swift in Sources */,
+				A27ED6A3EE238F76EFD2D686 /* LearnMapView.swift in Sources */,
+				0B27415842BFF4A66E2F241D /* LessonDetailView.swift in Sources */,
+				D3461FE95D6DD16C16168939 /* ProgressDashboardView.swift in Sources */,
+				E4151ABAFCE4BF27C096C4AA /* InfoviewPanel.swift in Sources */,
+				93E2160C5B6E8E8E7BCF80C3 /* LeanSymbolToolbar.swift in Sources */,
+				7550E2FDF06B4C6D471D0103 /* ProofSandboxView.swift in Sources */,
+				9814365F0413850A299BBA50 /* ProofWorkbenchView.swift in Sources */,
+				6D5E04E9767CD6D604467AE0 /* TacticBuilderBar.swift in Sources */,
+				0A8A795C9300C2AEB2544E9F /* TacticReferenceView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1B3A7AB83A442C6693C14203 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B2F63ACDE4B1B47CE4B65E47 /* ProofEngineTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		37515BBE49C556C1C18D7DC2 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AD833CE413F818BDA4E17002 /* LeanQuest */;
+			targetProxy = 8EE151E35951C1197BBAA764 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		291EC20E30C6AB1EBF884E3D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		2E871AF687A7621CD4345650 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		D9FF5BCC05FB0534A424B137 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = LeanQuest/LeanQuest.entitlements;
+				DEVELOPMENT_TEAM = G52H23284U;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_ASSET_PATHS = "";
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				"INFOPLIST_KEY_CFBundleDisplayName" = LeanQuest;
+				"INFOPLIST_KEY_ITSAppUsesNonExemptEncryption" = NO;
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
+				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
+				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphonesimulator*]" = YES;
+				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphoneos*]" = YES;
+				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphonesimulator*]" = YES;
+				"INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad" = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				"INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone" = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cindy.LeanQuest;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		CC95B4A45F348D0987BA530E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = LeanQuest/LeanQuest.entitlements;
+				DEVELOPMENT_TEAM = G52H23284U;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_ASSET_PATHS = "";
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				"INFOPLIST_KEY_CFBundleDisplayName" = LeanQuest;
+				"INFOPLIST_KEY_ITSAppUsesNonExemptEncryption" = NO;
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
+				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
+				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphonesimulator*]" = YES;
+				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphoneos*]" = YES;
+				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphonesimulator*]" = YES;
+				"INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad" = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				"INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone" = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cindy.LeanQuest;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		2756ECF8AAF743B84E966EC8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cindy.LeanQuestTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LeanQuest.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LeanQuest";
+			};
+			name = Debug;
+		};
+		09B8D110772AB5C6F1379544 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cindy.LeanQuestTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LeanQuest.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LeanQuest";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		919F8C26C5A9899319748E88 /* Build configuration list for PBXProject "LeanQuest" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				291EC20E30C6AB1EBF884E3D /* Debug */,
+				2E871AF687A7621CD4345650 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E2AA9BB8074F82CC7A077FF1 /* Build configuration list for PBXNativeTarget "LeanQuest" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D9FF5BCC05FB0534A424B137 /* Debug */,
+				CC95B4A45F348D0987BA530E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		8945764AC3501D520A1EBF80 /* Build configuration list for PBXNativeTarget "LeanQuestTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2756ECF8AAF743B84E966EC8 /* Debug */,
+				09B8D110772AB5C6F1379544 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 43CE39E79E80F122F3C8D857 /* Project object */;
+}
