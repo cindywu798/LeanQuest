@@ -1,0 +1,51 @@
+name: ASC Maintenance (Review Status & TestFlight)
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'Maintenance action to run'
+        required: true
+        default: 'check-review'
+        type: choice
+        options:
+          - check-review
+          - list-builds
+          - check-xcode-cloud
+          - disable-xcode-cloud
+      submission_id:
+        description: 'Optional Review Submission UUID (used with check-review)'
+        required: false
+        default: ''
+        type: string
+
+jobs:
+  asc-maintenance:
+    name: Run App Store Connect API Maintenance
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Stage App Store Connect API Key
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+        run: |
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          KEY_PATH="$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          printf '%s\n' "$ASC_API_KEY_P8" > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+          echo "ASC_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+
+      - name: Run Maintenance Action
+        env:
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+        run: |
+          if [ "${{ inputs.action }}" = "check-review" ]; then
+            python3 scripts/asc_helper.py check-review "com.cindy.LeanQuest" "${{ inputs.submission_id }}"
+          else
+            python3 scripts/asc_helper.py "${{ inputs.action }}" "com.cindy.LeanQuest"
+          fi

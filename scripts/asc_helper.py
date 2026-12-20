@@ -13,12 +13,10 @@ Commands:
   check-app <bundle_id>
   next-build-number <bundle_id>
   ensure-internal-group <bundle_id> [group_name]
-  list-apps
 """
 import base64
 import json
 import os
-import re
 import subprocess
 import sys
 import time
@@ -82,7 +80,7 @@ def make_jwt() -> str:
     return signing_input.decode("ascii") + "." + b64url(raw_sig)
 
 
-def api_request(method: str, path: str, body: dict | None = None) -> dict:
+def api_request(method: str, path: str, body: dict = None) -> dict:
     token = make_jwt()
     url = BASE_URL + path
     data = json.dumps(body).encode("utf-8") if body is not None else None
@@ -108,7 +106,6 @@ def ensure_bundle_id(bundle_id: str, name: str) -> str:
             print(f"Bundle ID already registered: {bundle_id} (id={item['id']})")
             return item["id"]
 
-    safe_name = re.sub(r"[^A-Za-z0-9 ]+", " ", name).strip() or "LeanQuest"
     created = api_request(
         "POST",
         "/v1/bundleIds",
@@ -117,7 +114,7 @@ def ensure_bundle_id(bundle_id: str, name: str) -> str:
                 "type": "bundleIds",
                 "attributes": {
                     "identifier": bundle_id,
-                    "name": safe_name,
+                    "name": name,
                     "platform": "IOS",
                 },
             }
@@ -188,6 +185,7 @@ def ensure_internal_group(bundle_id: str, group_name: str = "Internal Testers"):
         group_id = created["data"]["id"]
         print(f"Created internal beta group with automatic build access: {group_id}")
 
+    # Automatically invite all team users (Account Holder / Admin) if not already in group
     existing = api_request("GET", f"/v1/betaGroups/{group_id}/betaTesters").get("data", [])
     existing_emails = {
         (t.get("attributes", {}).get("email") or "").lower()
@@ -226,9 +224,227 @@ def ensure_internal_group(bundle_id: str, group_name: str = "Internal Testers"):
             print(f"Skipping tester {email}: {exc}")
 
 
+def list_builds(bundle_id: str):
+    app = find_app(bundle_id)
+    if not app:
+        print(f"App not found in App Store Connect for {bundle_id}")
+        return
+    app_id = app["id"]
+    q = urllib.parse.urlencode({"filter[app]": app_id, "sort": "-uploadedDate", "limit": "10"})
+    res = api_request("GET", f"/v1/builds?{q}")
+    print(f"=== TestFlight Builds for {bundle_id} (app_id={app_id}) ===")
+    for b in res.get("data", []):
+        a = b.get("attributes", {})
+        print(
+            f"  - Build {a.get('version')} | state={a.get('processingState')} | "
+            f"expired={a.get('expired')} | uploaded={a.get('uploadedDate')}"
+        )
+
+
+def inspect_and_disable_xcode_cloud(bundle_id: str, disable: bool = True):
+    app = find_app(bundle_id)
+    if not app:
+        print(f"App not found in App Store Connect for {bundle_id}")
+        return
+    app_id = app["id"]
+    q = urllib.parse.urlencode({"filter[app]": app_id})
+    products = api_request("GET", f"/v1/ciProducts?{q}").get("data", [])
+    if not products:
+        print(f"No Xcode Cloud ciProducts found for {bundle_id} (app_id={app_id}).")
+        return
+
+    for prod in products:
+        pid = prod["id"]
+        pname = prod.get("attributes", {}).get("name")
+        print(f"=== Xcode Cloud Product: {pname} (id={pid}) ===")
+        workflows = api_request("GET", f"/v1/ciProducts/{pid}/workflows").get("data", [])
+        if not workflows:
+            print("  (No workflows configured)")
+            continue
+        for wf in workflows:
+            wid = wf["id"]
+            attrs = wf.get("attributes", {})
+            wname = attrs.get("name")
+            enabled = attrs.get("isEnabled")
+            print(f"  Workflow: {wname} (id={wid}) | isEnabled={enabled}")
+
+            # Show recent build runs for visibility
+            try:
+                runs = api_request("GET", f"/v1/ciWorkflows/{wid}/buildRuns?limit=5").get("data", [])
+                for r in runs:
+                    ra = r.get("attributes", {})
+                    print(
+                        f"    - Run #{ra.get('number')} | progress={ra.get('executionProgress')} | "
+                        f"status={ra.get('completionStatus')} | started={ra.get('startedDate')}"
+                    )
+            except Exception as exc:
+                print(f"    (Could not fetch buildRuns: {exc})")
+
+            if disable and enabled:
+                try:
+                    updated = api_request(
+                        "PATCH",
+                        f"/v1/ciWorkflows/{wid}",
+                        {
+                            "data": {
+                                "type": "ciWorkflows",
+                                "id": wid,
+                                "attributes": {"isEnabled": False},
+                            }
+                        },
+                    )
+                    new_enabled = updated.get("data", {}).get("attributes", {}).get("isEnabled")
+                    print(f"  ✅ Disabled Xcode Cloud workflow '{wname}' (isEnabled={new_enabled})")
+                except Exception as exc:
+                    print(f"  ⚠️ Failed to disable workflow '{wname}': {exc}")
+
+
+def check_review(bundle_id: str, submission_id: str = ""):
+    app = find_app(bundle_id)
+    if not app:
+        print(f"App not found in App Store Connect for {bundle_id}")
+        return
+    app_id = app["id"]
+    a_attrs = app.get("attributes", {})
+    print(f"=== App Store Review Status for {bundle_id} (app_id={app_id}) ===")
+    print(f"  App Name={a_attrs.get('name')} | primaryLocale={a_attrs.get('primaryLocale')} | sku={a_attrs.get('sku')}")
+
+    # 1. App Store Versions + Build + AppStoreReviewDetail
+    versions_res = api_request(
+        "GET",
+        f"/v1/apps/{app_id}/appStoreVersions?include=build,appStoreReviewDetail&limit=10",
+    )
+    included_map = {
+        (inc.get("type"), inc.get("id")): inc
+        for inc in versions_res.get("included", [])
+    }
+    print("\n--- App Store Versions ---")
+    for v in versions_res.get("data", []):
+        va = v.get("attributes", {})
+        rels = v.get("relationships", {})
+        b_ref = (rels.get("build") or {}).get("data")
+        b_ver = None
+        if b_ref:
+            b_obj = included_map.get((b_ref.get("type"), b_ref.get("id")), {})
+            b_ver = b_obj.get("attributes", {}).get("version")
+        print(
+            f"  Version {va.get('versionString')} (id={v['id']}) | "
+            f"appStoreState={va.get('appStoreState')} | build={b_ver} | "
+            f"releaseType={va.get('releaseType')} | created={va.get('createdDate')}"
+        )
+
+        # App Review Detail (Notes + Contact completeness + Attachments)
+        d_ref = (rels.get("appStoreReviewDetail") or {}).get("data")
+        detail_obj = None
+        if d_ref:
+            detail_obj = included_map.get((d_ref.get("type"), d_ref.get("id")))
+        if not detail_obj:
+            try:
+                detail_obj = api_request(
+                    "GET", f"/v1/appStoreVersions/{v['id']}/appStoreReviewDetail"
+                ).get("data")
+            except Exception as exc:
+                print(f"    (Could not fetch appStoreReviewDetail: {exc})")
+
+        if detail_obj:
+            da = detail_obj.get("attributes", {})
+            contact_ok = all(
+                bool((da.get(k) or "").strip())
+                for k in ("contactFirstName", "contactLastName", "contactPhone", "contactEmail")
+            )
+            notes = da.get("notes") or ""
+            print(
+                f"    ReviewDetail id={detail_obj['id']} | contactComplete={contact_ok} | "
+                f"demoAccountRequired={da.get('demoAccountRequired')} | notesLen={len(notes)}"
+            )
+            if notes:
+                print("    --- Review Notes ---")
+                for line in notes.splitlines():
+                    print(f"      {line}")
+                print("    --- End Review Notes ---")
+            else:
+                print("    ⚠️ Review Notes is EMPTY!")
+
+            try:
+                atts = api_request(
+                    "GET",
+                    f"/v1/appStoreReviewDetails/{detail_obj['id']}/appStoreReviewAttachments",
+                ).get("data", [])
+                print(f"    Review Attachments ({len(atts)}):")
+                for att in atts:
+                    aa = att.get("attributes", {})
+                    st = (aa.get("assetDeliveryState") or {}).get("state")
+                    errs = (aa.get("assetDeliveryState") or {}).get("errors")
+                    print(
+                        f"      - {aa.get('fileName')} | size={aa.get('fileSize')} | "
+                        f"state={st} | errors={errs}"
+                    )
+            except Exception as exc:
+                print(f"    (Could not fetch review attachments: {exc})")
+
+    # 2. Review Submissions (all recent + specific submission_id if given)
+    print("\n--- Review Submissions ---")
+    try:
+        subs_res = api_request(
+            "GET",
+            f"/v1/apps/{app_id}/reviewSubmissions?include=items&limit=10",
+        )
+        sub_inc = {
+            (inc.get("type"), inc.get("id")): inc
+            for inc in subs_res.get("included", [])
+        }
+        for s in subs_res.get("data", []):
+            sa = s.get("attributes", {})
+            print(
+                f"  Submission id={s['id']} | platform={sa.get('platform')} | "
+                f"state={sa.get('state')} | submittedDate={sa.get('submittedDate')}"
+            )
+            item_refs = ((s.get("relationships") or {}).get("items") or {}).get("data", [])
+            for iref in item_refs:
+                iobj = sub_inc.get((iref.get("type"), iref.get("id")), {})
+                ia = iobj.get("attributes", {})
+                irels = iobj.get("relationships", {})
+                targets = [
+                    f"{k}:{v['data']['type']}/{v['data']['id']}"
+                    for k, v in irels.items()
+                    if isinstance(v, dict) and v.get("data")
+                ]
+                print(
+                    f"    - Item id={iref.get('id')} | state={ia.get('state')} | "
+                    f"targets={', '.join(targets) or 'n/a'}"
+                )
+    except Exception as exc:
+        print(f"  (Could not list reviewSubmissions: {exc})")
+
+    list_builds(bundle_id)
+
+    if submission_id:
+        print(f"\n--- Direct Submission Lookup ({submission_id}) ---")
+        try:
+            sres = api_request(
+                "GET", f"/v1/reviewSubmissions/{submission_id}?include=items"
+            )
+            s = sres.get("data", {})
+            sa = s.get("attributes", {})
+            print(
+                f"  id={s.get('id')} | state={sa.get('state')} | "
+                f"submittedDate={sa.get('submittedDate')} | platform={sa.get('platform')}"
+            )
+            for inc in sres.get("included", []):
+                if inc.get("type") == "reviewSubmissionItems":
+                    ia = inc.get("attributes", {})
+                    print(f"    - Item id={inc.get('id')} | state={ia.get('state')}")
+        except Exception as exc:
+            print(f"  (Direct lookup failed: {exc})")
+
+
 def main():
     if len(sys.argv) < 2:
-        print("Usage: asc_helper.py <ensure-bundle-id|check-app|next-build-number|ensure-internal-group|list-apps> ...")
+        print(
+            "Usage: asc_helper.py <ensure-bundle-id|check-app|next-build-number|"
+            "ensure-internal-group|list-apps|list-builds|disable-xcode-cloud|"
+            "check-xcode-cloud|check-review> ..."
+        )
         sys.exit(2)
     cmd = sys.argv[1]
     if cmd == "ensure-bundle-id":
@@ -252,6 +468,15 @@ def main():
         for item in res.get("data", []):
             a = item.get("attributes", {})
             print(f"  - {a.get('name')} | {a.get('bundleId')} | id={item['id']}")
+    elif cmd == "list-builds":
+        list_builds(sys.argv[2])
+    elif cmd == "check-xcode-cloud":
+        inspect_and_disable_xcode_cloud(sys.argv[2], disable=False)
+    elif cmd == "disable-xcode-cloud":
+        inspect_and_disable_xcode_cloud(sys.argv[2], disable=True)
+    elif cmd == "check-review":
+        sub_id = sys.argv[3] if len(sys.argv) > 3 else ""
+        check_review(sys.argv[2], sub_id)
     else:
         print(f"Unknown command: {cmd}")
         sys.exit(2)
