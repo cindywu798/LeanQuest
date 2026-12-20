@@ -132,8 +132,9 @@ jobs:
 
       - name: Render Framed 1290x2796 Marketing Screenshots (Apple SF Rounded)
         run: |
-          python3 -m pip install --quiet pillow
-          python3 scripts/frame_screenshots.py \
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet pillow
+          "$RUNNER_TEMP/venv/bin/python" scripts/frame_screenshots.py \
             --raw-dir "$RUNNER_TEMP/raw_iphone" \
             --out-dir "$RUNNER_TEMP/framed_iphone" \
             --config AppStore/screenshots_config.json \
@@ -141,6 +142,7 @@ jobs:
           ls -lh "$RUNNER_TEMP/framed_iphone"
 
       - name: Upload Raw & Framed Screenshots Artifacts
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: leanquest-iphone-screenshots
