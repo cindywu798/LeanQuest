@@ -1,6 +1,27 @@
 import Foundation
 
-// MARK: - 学习进度、每日打卡与成就模型
+// MARK: - App Display Language (English default, switchable to Simplified Chinese in Settings)
+
+public enum AppLanguage: String, CaseIterable, Identifiable, Codable, Sendable {
+    case english = "en"
+    case chinese = "zh-Hans"
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .english: return "English"
+        case .chinese: return "简体中文"
+        }
+    }
+
+    @inlinable
+    public func t(_ en: String, _ zh: String) -> String {
+        self == .english ? en : zh
+    }
+}
+
+// MARK: - Study Progress, Daily Streak & Achievement Models
 
 public struct DailyStudyRecord: Identifiable, Hashable, Codable, Sendable {
     public let id: String       // yyyy-MM-dd
@@ -59,13 +80,14 @@ public struct AchievementBadge: Identifiable, Hashable, Sendable {
 
 public struct UserProgressSnapshot: Codable, Sendable {
     public var completedLessonIds: Set<String>
-    public var savedScripts: [String: String]         // lessonId -> 用户最近一次证明脚本
+    public var savedScripts: [String: String]         // lessonId -> latest proof draft
     public var bookmarkedTacticIds: Set<String>
     public var dailyRecords: [String: DailyStudyRecord]
     public var dailyGoalXP: Int
     public var totalXP: Int
     public var mistakeNotes: [MistakeNote]
     public var lastActiveLessonId: String?
+    public var language: AppLanguage
 
     public init(
         completedLessonIds: Set<String> = [],
@@ -75,7 +97,8 @@ public struct UserProgressSnapshot: Codable, Sendable {
         dailyGoalXP: Int = 60,
         totalXP: Int = 0,
         mistakeNotes: [MistakeNote] = [],
-        lastActiveLessonId: String? = nil
+        lastActiveLessonId: String? = nil,
+        language: AppLanguage = .english
     ) {
         self.completedLessonIds = completedLessonIds
         self.savedScripts = savedScripts
@@ -85,5 +108,31 @@ public struct UserProgressSnapshot: Codable, Sendable {
         self.totalXP = totalXP
         self.mistakeNotes = mistakeNotes
         self.lastActiveLessonId = lastActiveLessonId
+        self.language = language
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case completedLessonIds
+        case savedScripts
+        case bookmarkedTacticIds
+        case dailyRecords
+        case dailyGoalXP
+        case totalXP
+        case mistakeNotes
+        case lastActiveLessonId
+        case language
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.completedLessonIds = try c.decodeIfPresent(Set<String>.self, forKey: .completedLessonIds) ?? []
+        self.savedScripts = try c.decodeIfPresent([String: String].self, forKey: .savedScripts) ?? [:]
+        self.bookmarkedTacticIds = try c.decodeIfPresent(Set<String>.self, forKey: .bookmarkedTacticIds) ?? ["intro", "rw", "induction"]
+        self.dailyRecords = try c.decodeIfPresent([String: DailyStudyRecord].self, forKey: .dailyRecords) ?? [:]
+        self.dailyGoalXP = try c.decodeIfPresent(Int.self, forKey: .dailyGoalXP) ?? 60
+        self.totalXP = try c.decodeIfPresent(Int.self, forKey: .totalXP) ?? 0
+        self.mistakeNotes = try c.decodeIfPresent([MistakeNote].self, forKey: .mistakeNotes) ?? []
+        self.lastActiveLessonId = try c.decodeIfPresent(String.self, forKey: .lastActiveLessonId)
+        self.language = try c.decodeIfPresent(AppLanguage.self, forKey: .language) ?? .english
     }
 }

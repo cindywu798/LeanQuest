@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// 带行号与语法高亮的 Lean 4 只读代码展示卡片
+/// Syntax-highlighted read-only Lean 4 code card with line numbers and copy button
 public struct CodeHighlightView: View {
     public let code: String
     public var showLineNumbers: Bool = true
     public var showCopyButton: Bool = true
 
+    @Environment(AppStore.self) private var store
     @Environment(\.colorScheme) private var colorScheme
     @State private var copied = false
 
@@ -17,6 +18,7 @@ public struct CodeHighlightView: View {
 
     public var body: some View {
         let lines = code.components(separatedBy: .newlines)
+        let lang = store.language
 
         VStack(alignment: .leading, spacing: 0) {
             if showCopyButton {
@@ -33,8 +35,11 @@ public struct CodeHighlightView: View {
                             copied = false
                         }
                     } label: {
-                        Label(copied ? "已复制" : "复制", systemImage: copied ? "checkmark" : "doc.on.doc")
-                            .font(.caption2.weight(.medium))
+                        Label(
+                            copied ? lang.t("Copied", "已复制") : lang.t("Copy", "复制"),
+                            systemImage: copied ? "checkmark" : "doc.on.doc"
+                        )
+                        .font(.caption2.weight(.medium))
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(copied ? .green : .secondary)

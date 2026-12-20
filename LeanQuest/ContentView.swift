@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// 自适应多端根视图：
-/// - iPhone / 紧凑宽度：原生底部 TabView
-/// - iPad / Mac 宽屏：原生 NavigationSplitView 侧边栏
+/// Adaptive root view:
+/// - iPhone / compact width: native bottom TabView
+/// - iPad / Mac regular width: native NavigationSplitView sidebar
 public struct ContentView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -22,23 +22,26 @@ public struct ContentView: View {
         #endif
     }
 
-    // MARK: - iPhone 底部导航栏
+    // MARK: - iPhone Bottom Tab Bar
 
     private var compactTabLayout: some View {
         @Bindable var bindableStore = store
+        let lang = store.language
 
         return TabView(selection: $bindableStore.selectedTab) {
             NavigationStack(path: $learnPath) {
                 LearnMapView(navigationPath: $learnPath)
-                    .navigationDestination(for: Lesson.self) { lesson in
-                        LessonDetailView(lesson: lesson) { next in
-                            learnPath.append(next)
+                    .navigationDestination(for: String.self) { lessonId in
+                        if let lesson = CurriculumData.lesson(byId: lessonId, language: store.language) {
+                            LessonDetailView(lesson: lesson) { next in
+                                learnPath.append(next.id)
+                            }
+                            .id(lesson.id)
                         }
-                        .id(lesson.id)
                     }
             }
             .tabItem {
-                Label(AppStore.AppTab.learn.rawValue, systemImage: AppStore.AppTab.learn.iconName)
+                Label(AppStore.AppTab.learn.localizedTitle(lang), systemImage: AppStore.AppTab.learn.iconName)
             }
             .tag(AppStore.AppTab.learn)
 
@@ -46,7 +49,7 @@ public struct ContentView: View {
                 ProofSandboxView()
             }
             .tabItem {
-                Label(AppStore.AppTab.sandbox.rawValue, systemImage: AppStore.AppTab.sandbox.iconName)
+                Label(AppStore.AppTab.sandbox.localizedTitle(lang), systemImage: AppStore.AppTab.sandbox.iconName)
             }
             .tag(AppStore.AppTab.sandbox)
 
@@ -54,7 +57,7 @@ public struct ContentView: View {
                 TacticReferenceView()
             }
             .tabItem {
-                Label(AppStore.AppTab.reference.rawValue, systemImage: AppStore.AppTab.reference.iconName)
+                Label(AppStore.AppTab.reference.localizedTitle(lang), systemImage: AppStore.AppTab.reference.iconName)
             }
             .tag(AppStore.AppTab.reference)
 
@@ -62,15 +65,16 @@ public struct ContentView: View {
                 ProgressDashboardView()
             }
             .tabItem {
-                Label(AppStore.AppTab.progress.rawValue, systemImage: AppStore.AppTab.progress.iconName)
+                Label(AppStore.AppTab.progress.localizedTitle(lang), systemImage: AppStore.AppTab.progress.iconName)
             }
             .tag(AppStore.AppTab.progress)
         }
     }
 
-    // MARK: - iPad / macOS 侧边栏导航
+    // MARK: - iPad / macOS Sidebar Navigation
 
     private var splitNavigationLayout: some View {
+        let lang = store.language
         let sidebarSelection = Binding<AppStore.AppTab?>(
             get: { store.selectedTab },
             set: { newValue in
@@ -82,7 +86,7 @@ public struct ContentView: View {
 
         return NavigationSplitView {
             List(AppStore.AppTab.allCases, selection: sidebarSelection) { tab in
-                Label(tab.rawValue, systemImage: tab.iconName)
+                Label(tab.localizedTitle(lang), systemImage: tab.iconName)
                     .tag(tab)
             }
             .navigationTitle("LeanQuest")
@@ -94,11 +98,13 @@ public struct ContentView: View {
             case .learn:
                 NavigationStack(path: $learnPath) {
                     LearnMapView(navigationPath: $learnPath)
-                        .navigationDestination(for: Lesson.self) { lesson in
-                            LessonDetailView(lesson: lesson) { next in
-                                learnPath.append(next)
+                        .navigationDestination(for: String.self) { lessonId in
+                            if let lesson = CurriculumData.lesson(byId: lessonId, language: store.language) {
+                                LessonDetailView(lesson: lesson) { next in
+                                    learnPath.append(next.id)
+                                }
+                                .id(lesson.id)
                             }
-                            .id(lesson.id)
                         }
                 }
             case .sandbox:

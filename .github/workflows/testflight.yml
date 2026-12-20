@@ -3,7 +3,15 @@ name: Deploy iOS to TestFlight
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - 'README.md'
+      - 'docs/**'
+      - '.github/workflows/asc-maintenance.yml'
   workflow_dispatch:
+
+concurrency:
+  group: testflight-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   SCHEME: LeanQuest
@@ -91,6 +99,7 @@ jobs:
             CURRENT_PROJECT_VERSION="${{ steps.asc.outputs.build_number }}" \
             DEVELOPMENT_TEAM="$TEAM_ID" \
             PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
+            TARGETED_DEVICE_FAMILY=1 \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY=""
@@ -109,6 +118,11 @@ jobs:
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
           ls -lh "$RUNNER_TEMP/export"
+          IPA_FILE=$(find "$RUNNER_TEMP/export" -name "*.ipa" | head -n 1)
+          mkdir -p "$RUNNER_TEMP/inspect"
+          unzip -q "$IPA_FILE" -d "$RUNNER_TEMP/inspect"
+          codesign -dv --verbose=2 "$RUNNER_TEMP/inspect/Payload/${SCHEME}.app" 2>&1 || true
+          ls -la "$RUNNER_TEMP/inspect/Payload/${SCHEME}.app/PrivacyInfo.xcprivacy"
 
       - name: Upload IPA to TestFlight & Ensure Internal Testers
         if: steps.asc.outputs.app_exists == 'true'
@@ -116,31 +130,20 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
         run: |
+          set -o pipefail
           IPA_FILE=$(find "$RUNNER_TEMP/export" -name "*.ipa" | head -n 1)
+          UPLOAD_LOG="$RUNNER_TEMP/altool_upload.log"
           echo "Uploading IPA: $IPA_FILE"
           xcrun altool --upload-app \
             -f "$IPA_FILE" \
             -t ios \
             --apiKey "$ASC_KEY_ID" \
-            --apiIssuer "$ASC_ISSUER_ID"
+            --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee "$UPLOAD_LOG"
+          if grep -qE "UPLOAD FAILED|Validation failed|Failed to upload" "$UPLOAD_LOG"; then
+            echo "::error::altool reported upload/validation failure!"
+            exit 1
+          fi
           python3 scripts/asc_helper.py ensure-internal-group "$BUNDLE_ID" "Internal Testers"
-
-      - name: Prompt One-Time App Store Connect Record Creation
-        if: steps.asc.outputs.app_exists != 'true'
-        run: |
-          echo "::notice title=Ready for TestFlight::Release build & Apple Cloud Signing SUCCEEDED! Bundle ID '$BUNDLE_ID' is already registered. Complete the one-time 15-second step in App Store Connect: My Apps -> '+' -> New App -> select Bundle ID '$BUNDLE_ID', Name '$APP_DISPLAY_NAME', SKU 'leanquest-ios', then re-run this workflow!"
-          {
-            echo "## ✅ iOS Release Archive & Apple Cloud Signing Succeeded!"
-            echo ""
-            echo "Bundle ID \`$BUNDLE_ID\` has been automatically registered in App Store Connect, and the signed \`.ipa\` compiled cleanly."
-            echo ""
-            echo "### One-Time 15-Second Step Required"
-            echo "1. Open [App Store Connect → Apps](https://appstoreconnect.apple.com/apps)."
-            echo "2. Click **+** → **New App** → select **iOS**."
-            echo "3. Choose the pre-registered Bundle ID: \`$BUNDLE_ID\`."
-            echo "4. Enter Name: **LeanQuest** (or **LeanQuest - Lean 4 证明工坊**), Primary Language: **Simplified Chinese**, SKU: \`leanquest-ios\`."
-            echo "5. Click **Create**, then click **Re-run all jobs** on this workflow to upload automatically to TestFlight!"
-          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Clean Up Private Key
         if: always()

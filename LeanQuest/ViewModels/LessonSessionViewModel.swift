@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-// MARK: - 单个关卡的交互式会话管理器
+// MARK: - Interactive Lesson Session ViewModel
 
 @MainActor
 @Observable
@@ -9,38 +9,52 @@ public final class LessonSessionViewModel {
 
     public let lesson: Lesson
     private let engine = LeanProofEngine()
+    public var language: AppLanguage {
+        didSet {
+            if oldValue != language {
+                evaluateProof()
+            }
+        }
+    }
 
-    // 概念阅读阶段 vs 实战阶段
+    // Concepts vs Practice phase
     public var activePhase: LessonPhase = .practice
 
-    // 测验状态
+    // Quiz state
     public var currentQuizIndex: Int = 0
     public var selectedQuizOption: Int?
     public var quizSubmitted: Bool = false
     public var quizCorrectCount: Int = 0
 
-    // 代码补全状态
+    // Code completion state
     public var completionInput: String = ""
     public var completionFeedback: String?
     public var completionPassed: Bool = false
 
-    // 证明工作台状态
+    // Proof workbench state
     public var script: String = ""
     public var evaluation: ProofEvaluationResult?
-    public var inspectedLine: Int?              // 点击某行查看该步 Infoview 状态；nil 表示查看末尾状态
+    public var inspectedLine: Int?              // Tap a step line to inspect historical goals; nil = latest
     public var revealedHintCount: Int = 0
     public var autoConvertUnicode: Bool = true
     public var showCompletionBanner: Bool = false
     public var didRecordCompletionThisSession: Bool = false
 
     public enum LessonPhase: String, CaseIterable {
-        case concepts = "概念讲解"
-        case practice = "互动实战"
+        case concepts = "concepts"
+        case practice = "practice"
+
+        public func localizedTitle(_ lang: AppLanguage) -> String {
+            switch self {
+            case .concepts: return lang.t("Concepts", "概念讲解")
+            case .practice: return lang.t("Practice", "互动实战")
+            }
+        }
     }
 
-    public init(lesson: Lesson, savedDraft: String? = nil) {
+    public init(lesson: Lesson, savedDraft: String? = nil, language: AppLanguage = .english) {
         self.lesson = lesson
-        // 新关卡默认先展示概念卡片；若已有草稿则直接进入实战
+        self.language = language
         if let savedDraft, !savedDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             self.script = savedDraft
             self.activePhase = .practice
@@ -53,7 +67,7 @@ public final class LessonSessionViewModel {
         evaluateProof()
     }
 
-    // MARK: - 证明工作台操作
+    // MARK: - Proof Workbench Actions
 
     public var proofChallenge: ProofChallenge? {
         if case .proof(let challenge) = lesson.exercise {
@@ -62,7 +76,6 @@ public final class LessonSessionViewModel {
         return nil
     }
 
-    /// 当前 Infoview 应该展示的待证目标列表
     public var displayedGoals: [ProofGoal] {
         guard let evaluation else {
             return proofChallenge.map { [$0.initialGoal] } ?? []
@@ -86,7 +99,7 @@ public final class LessonSessionViewModel {
 
     public func evaluateProof() {
         guard let challenge = proofChallenge else { return }
-        let result = engine.evaluate(script: script, initialGoal: challenge.initialGoal)
+        let result = engine.evaluate(script: script, initialGoal: challenge.initialGoal, language: language)
         evaluation = result
         if result.isComplete {
             showCompletionBanner = true
@@ -95,7 +108,6 @@ public final class LessonSessionViewModel {
         }
     }
 
-    /// 通过点击 Tactic 拼装卡片直接追加一行策略
     public func appendTacticLine(_ line: String) {
         let trimmed = script.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
@@ -107,7 +119,6 @@ public final class LessonSessionViewModel {
         evaluateProof()
     }
 
-    /// 通过苹果移动端符号键盘栏插入数学符号
     public func insertSymbol(_ symbol: String) {
         if case .codeCompletion = lesson.exercise {
             completionInput += symbol
@@ -157,7 +168,7 @@ public final class LessonSessionViewModel {
         evaluateProof()
     }
 
-    // MARK: - 概念测验操作
+    // MARK: - Quiz Actions
 
     public func submitQuizAnswer() -> Bool {
         guard case .quiz(let quiz) = lesson.exercise,
@@ -184,7 +195,7 @@ public final class LessonSessionViewModel {
         }
     }
 
-    // MARK: - 代码补全操作
+    // MARK: - Code Completion Actions
 
     public func checkCodeCompletion() -> Bool {
         guard case .codeCompletion(let ex) = lesson.exercise else { return false }
@@ -192,17 +203,23 @@ public final class LessonSessionViewModel {
         let accepted = ex.acceptedAnswers.map { LeanExpressionParser.canonical($0) }
         if accepted.contains(normalizedInput) {
             completionPassed = true
-            completionFeedback = "编译通过！#eval double 21 => \(ex.sampleOutput)"
+            completionFeedback = language.t(
+                "Compiled! #eval double 21 => \(ex.sampleOutput)",
+                "编译通过！#eval double 21 => \(ex.sampleOutput)"
+            )
             showCompletionBanner = true
             return true
         } else {
             completionPassed = false
-            completionFeedback = "结果不太对哦，请检查函数参数 `n` 的运算表达式。"
+            completionFeedback = language.t(
+                "Not quite right — check how your expression uses parameter `n`.",
+                "结果不太对哦，请检查函数参数 `n` 的运算表达式。"
+            )
             return false
         }
     }
 
-    // MARK: - 反斜杠即时符号替换（类似 Lean 4 VS Code 输入体验）
+    // MARK: - Inline Backslash Unicode Conversion
 
     private func convertInlineBackslashShortcuts(_ text: String) -> String {
         let pairs: [(String, String)] = [

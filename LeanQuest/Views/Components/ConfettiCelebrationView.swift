@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 证明通关庆祝卡片（Goals accomplished! 🎉）
+/// Lesson completion celebration card (Goals accomplished! 🎉)
 public struct ConfettiCelebrationView: View {
     public let title: String
     public let xpEarned: Int
@@ -8,9 +8,12 @@ public struct ConfettiCelebrationView: View {
     public let onNextLesson: () -> Void
     public let onDismiss: () -> Void
 
+    @Environment(AppStore.self) private var store
     @State private var pulse = false
 
     public var body: some View {
+        let lang = store.language
+
         VStack(spacing: 14) {
             HStack(spacing: 12) {
                 ZStack {
@@ -27,7 +30,7 @@ public struct ConfettiCelebrationView: View {
                     Text("Goals accomplished! 🎉")
                         .font(.headline)
                         .foregroundStyle(.green)
-                    Text("已证毕「\(title)」 · 获得 +\(xpEarned) XP")
+                    Text(lang.t("Completed \"\(title)\" · +\(xpEarned) XP", "已证毕「\(title)」 · 获得 +\(xpEarned) XP"))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -36,7 +39,7 @@ public struct ConfettiCelebrationView: View {
 
             HStack(spacing: 10) {
                 Button(action: onDismiss) {
-                    Text("留在本关复盘")
+                    Text(lang.t("Stay & Review", "留在本关复盘"))
                         .font(.subheadline.weight(.medium))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
@@ -45,7 +48,7 @@ public struct ConfettiCelebrationView: View {
 
                 if hasNextLesson {
                     Button(action: onNextLesson) {
-                        Label("下一关", systemImage: "arrow.right")
+                        Label(lang.t("Next Lesson", "下一关"), systemImage: "arrow.right")
                             .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)

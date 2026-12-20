@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-// MARK: - 全局学习进度、打卡与状态管理
+// MARK: - Global Study Progress, Streaks, Language & State Store
 
 @MainActor
 @Observable
@@ -14,12 +14,21 @@ public final class AppStore {
     private let storageKey = "com.leanquest.progress.v1"
 
     public enum AppTab: String, CaseIterable, Identifiable {
-        case learn = "学习"
-        case sandbox = "证明工坊"
-        case reference = "策略手册"
-        case progress = "打卡统计"
+        case learn = "learn"
+        case sandbox = "sandbox"
+        case reference = "reference"
+        case progress = "progress"
 
         public var id: String { rawValue }
+
+        public func localizedTitle(_ lang: AppLanguage) -> String {
+            switch self {
+            case .learn: return lang.t("Learn", "学习")
+            case .sandbox: return lang.t("Sandbox", "证明工坊")
+            case .reference: return lang.t("Tactics", "策略手册")
+            case .progress: return lang.t("Progress", "打卡统计")
+            }
+        }
 
         public var iconName: String {
             switch self {
@@ -40,14 +49,37 @@ public final class AppStore {
         }
     }
 
-    // MARK: - 统计计算属性
+    // MARK: - Language & Localized Catalog Accessors
+
+    public var language: AppLanguage {
+        get { progress.language }
+        set {
+            guard progress.language != newValue else { return }
+            progress.language = newValue
+            persist()
+        }
+    }
+
+    public var chapters: [Chapter] {
+        CurriculumData.chapters(for: language)
+    }
+
+    public var allLessons: [Lesson] {
+        CurriculumData.allLessons(for: language)
+    }
+
+    public var tactics: [TacticDoc] {
+        TacticCatalogData.all(for: language)
+    }
+
+    // MARK: - Computed Metrics
 
     public var completedCount: Int {
         progress.completedLessonIds.count
     }
 
     public var totalLessonCount: Int {
-        CurriculumData.allLessons.count
+        allLessons.count
     }
 
     public var overallCompletionRatio: Double {
@@ -68,7 +100,7 @@ public final class AppStore {
         return min(1.0, Double(todayRecord.xpEarned) / Double(progress.dailyGoalXP))
     }
 
-    /// 计算连续打卡天数（若今日未打卡但昨日已打卡，仍保留昨日连续数）
+    /// Consecutive study days (keeps yesterday's streak alive until today ends)
     public var currentStreakDays: Int {
         let calendar = Calendar.current
         var streak = 0
@@ -98,20 +130,22 @@ public final class AppStore {
     }
 
     public var levelTitle: String {
+        let lang = language
         switch currentLevel {
-        case 1: return "类型见习生"
-        case 2: return "命题推理师"
-        case 3: return "策略编织者"
-        case 4: return "归纳证明家"
-        default: return "形式化大师"
+        case 1: return lang.t("Type Apprentice", "类型见习生")
+        case 2: return lang.t("Logic Reasoner", "命题推理师")
+        case 3: return lang.t("Tactic Weaver", "策略编织者")
+        case 4: return lang.t("Induction Prover", "归纳证明家")
+        default: return lang.t("Formalization Master", "形式化大师")
         }
     }
 
     public var nextRecommendedLesson: Lesson {
-        if let firstIncomplete = CurriculumData.allLessons.first(where: { !progress.completedLessonIds.contains($0.id) }) {
+        let lessons = allLessons
+        if let firstIncomplete = lessons.first(where: { !progress.completedLessonIds.contains($0.id) }) {
             return firstIncomplete
         }
-        return CurriculumData.allLessons.last ?? CurriculumData.chapters[0].lessons[0]
+        return lessons.last ?? chapters[0].lessons[0]
     }
 
     public func isCompleted(_ lesson: Lesson) -> Bool {
@@ -130,66 +164,75 @@ public final class AppStore {
     public var recentSevenDays: [(label: String, key: String, record: DailyStudyRecord, isToday: Bool)] {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
-        let weekdaySymbols = ["日", "一", "二", "三", "四", "五", "六"]
+        let zhSymbols = ["日", "一", "二", "三", "四", "五", "六"]
+        let enSymbols = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+        let lang = language
 
         return (0..<7).reversed().compactMap { offset in
             guard let date = calendar.date(byAdding: .day, value: -offset, to: today) else { return nil }
             let key = Self.dayKey(for: date)
-            let weekday = calendar.component(.weekday, from: date) - 1
-            let label = offset == 0 ? "今" : "周\(weekdaySymbols[max(0, min(6, weekday))])"
+            let weekday = max(0, min(6, calendar.component(.weekday, from: date) - 1))
+            let label: String
+            if offset == 0 {
+                label = lang.t("Today", "今")
+            } else {
+                label = lang == .english ? enSymbols[weekday] : "周\(zhSymbols[weekday])"
+            }
             let record = progress.dailyRecords[key] ?? DailyStudyRecord(id: key)
             return (label: label, key: key, record: record, isToday: offset == 0)
         }
     }
 
     public var achievements: [AchievementBadge] {
-        [
+        let lang = language
+        let chList = chapters
+        return [
             AchievementBadge(
                 id: "first_qed",
-                title: "初见 Q.E.D.",
-                subtitle: "完成第 1 个 Lean 4 关卡",
+                title: lang.t("First Q.E.D.", "初见 Q.E.D."),
+                subtitle: lang.t("Complete your first Lean 4 lesson", "完成第 1 个 Lean 4 关卡"),
                 iconName: "checkmark.seal.fill",
                 isUnlocked: completedCount >= 1
             ),
             AchievementBadge(
                 id: "ch1_clear",
-                title: "类型守护者",
-                subtitle: "通关第 1 章：类型与命题",
+                title: lang.t("Type Guardian", "类型守护者"),
+                subtitle: lang.t("Clear Chapter 1: Types & Props", "通关第 1 章：类型与命题"),
                 iconName: "cube.transparent.fill",
-                isUnlocked: chapterProgress(CurriculumData.chapters[0]) >= 1.0
+                isUnlocked: chapterProgress(chList[0]) >= 1.0
             ),
             AchievementBadge(
                 id: "logic_master",
-                title: "命题逻辑大师",
-                subtitle: "通关第 2 章：蕴含、与、或",
+                title: lang.t("Logic Master", "命题逻辑大师"),
+                subtitle: lang.t("Clear Chapter 2: →, ∧, ∨", "通关第 2 章：蕴含、与、或"),
                 iconName: "point.3.filled.connected.trianglepath.dotted",
-                isUnlocked: chapterProgress(CurriculumData.chapters[1]) >= 1.0
+                isUnlocked: chapterProgress(chList[1]) >= 1.0
             ),
             AchievementBadge(
                 id: "induction_hero",
-                title: "归纳法先驱",
-                subtitle: "证明 0 + n = n（4.2 关）",
+                title: lang.t("Induction Pioneer", "归纳法先驱"),
+                subtitle: lang.t("Prove 0 + n = n (Lesson 4.2)", "证明 0 + n = n（4.2 关）"),
                 iconName: "infinity.circle.fill",
                 isUnlocked: progress.completedLessonIds.contains("l4_2")
             ),
             AchievementBadge(
                 id: "streak_3",
-                title: "三日求真",
-                subtitle: "连续 3 天打卡学习",
+                title: lang.t("3-Day Streak", "三日求真"),
+                subtitle: lang.t("Study 3 days in a row", "连续 3 天打卡学习"),
                 iconName: "flame.fill",
                 isUnlocked: currentStreakDays >= 3
             ),
             AchievementBadge(
                 id: "all_clear",
-                title: "Lean 4 证明工匠",
-                subtitle: "通关全部 16 个核心关卡",
+                title: lang.t("Lean 4 Craftsperson", "Lean 4 证明工匠"),
+                subtitle: lang.t("Clear all 16 core lessons", "通关全部 16 个核心关卡"),
                 iconName: "crown.fill",
                 isUnlocked: completedCount == totalLessonCount
             )
         ]
     }
 
-    // MARK: - 状态变更操作
+    // MARK: - State Mutations
 
     public func markLessonCompleted(_ lesson: Lesson, script: String? = nil) {
         let isFirstTime = !progress.completedLessonIds.contains(lesson.id)
@@ -224,7 +267,6 @@ public final class AppStore {
     public func recordMistake(lesson: Lesson, attemptedCode: String, errorMessage: String) {
         let trimmed = attemptedCode.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        // 避免完全重复的错题堆积
         if let last = progress.mistakeNotes.first,
            last.lessonId == lesson.id && last.errorMessage == errorMessage {
             return
@@ -266,7 +308,8 @@ public final class AppStore {
     }
 
     public func resetProgress() {
-        progress = UserProgressSnapshot()
+        let currentLang = progress.language
+        progress = UserProgressSnapshot(language: currentLang)
         persist()
     }
 

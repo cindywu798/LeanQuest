@@ -20,6 +20,7 @@ let package = Package(
             exclude: [
                 "Assets.xcassets",
                 "LeanQuest.entitlements",
+                "PrivacyInfo.xcprivacy",
                 "LeanQuestApp.swift",
                 "ContentView.swift",
                 "Engine/LeanSyntaxHighlighter.swift",

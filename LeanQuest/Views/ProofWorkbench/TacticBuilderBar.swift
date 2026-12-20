@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// 闯关模式下的 Tactic 快捷拼装卡片栏，大幅降低手机输入门槛
+/// Quick tactic chip bar for effortless mobile proof assembly
 public struct TacticBuilderBar: View {
     public let chips: [TacticChip]
     public let onSelectChip: (TacticChip) -> Void
+
+    @Environment(AppStore.self) private var store
 
     public init(chips: [TacticChip], onSelectChip: @escaping (TacticChip) -> Void) {
         self.chips = chips
@@ -11,11 +13,16 @@ public struct TacticBuilderBar: View {
     }
 
     public var body: some View {
+        let lang = store.language
+
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Label("快捷拼装 Tactic（点击追加到证明）", systemImage: "puzzlepiece.extension.fill")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                Label(
+                    lang.t("Quick Tactics (tap to append)", "快捷拼装 Tactic（点击追加到证明）"),
+                    systemImage: "puzzlepiece.extension.fill"
+                )
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
                 Spacer()
             }
 

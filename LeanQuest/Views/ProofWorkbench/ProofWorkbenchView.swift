@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// 交互式 Lean 4 证明工作台（自适应 iPhone 竖屏堆叠 / iPad & Mac 左右分栏）
+/// Interactive Lean 4 Proof Workbench
 public struct ProofWorkbenchView: View {
     @Bindable public var session: LessonSessionViewModel
     public let challenge: ProofChallenge
     public let onRecordMistake: ((String, String) -> Void)?
 
+    @Environment(AppStore.self) private var store
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.colorScheme) private var colorScheme
     @State private var mistakeSaved = false
@@ -21,24 +22,23 @@ public struct ProofWorkbenchView: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            // 任务说明与定理声明头部
-            theoremHeaderCard
+        let lang = store.language
 
-            // 宽屏（iPad / Mac）并排展示代码区与 Infoview；iPhone 竖屏上下布局
+        VStack(alignment: .leading, spacing: 14) {
+            theoremHeaderCard(lang)
+
             if isWideLayout {
                 HStack(alignment: .top, spacing: 14) {
-                    editorColumn
+                    editorColumn(lang)
                         .frame(maxWidth: .infinity)
-                    infoviewColumn
+                    infoviewColumn(lang)
                         .frame(maxWidth: .infinity)
                 }
             } else {
-                infoviewColumn
-                editorColumn
+                infoviewColumn(lang)
+                editorColumn(lang)
             }
 
-            // 快捷拼装卡片 + 数学符号键盘栏
             if !challenge.suggestedTactics.isEmpty {
                 TacticBuilderBar(chips: challenge.suggestedTactics) { chip in
                     session.appendTacticLine(chip.insertText)
@@ -49,8 +49,7 @@ public struct ProofWorkbenchView: View {
                 session.insertSymbol(symbol)
             }
 
-            // 分级提示区
-            hintsSection
+            hintsSection(lang)
         }
     }
 
@@ -62,10 +61,10 @@ public struct ProofWorkbenchView: View {
         #endif
     }
 
-    private var theoremHeaderCard: some View {
+    private func theoremHeaderCard(_ lang: AppLanguage) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Label("待证定理", systemImage: "sparkles")
+                Label(lang.t("Theorem to Prove", "待证定理"), systemImage: "sparkles")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Color.accentColor)
                 Spacer()
@@ -101,7 +100,7 @@ public struct ProofWorkbenchView: View {
         )
     }
 
-    private var infoviewColumn: some View {
+    private func infoviewColumn(_ lang: AppLanguage) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             InfoviewPanel(
                 goals: session.displayedGoals,
@@ -112,18 +111,17 @@ public struct ProofWorkbenchView: View {
                 }
             )
 
-            // 逐行推演追踪（点击任意行即可时光倒流查看该行 Infoview！）
             if let snapshots = session.evaluation?.snapshots, !snapshots.isEmpty {
-                stepTraceCard(snapshots)
+                stepTraceCard(snapshots, lang: lang)
             }
         }
     }
 
-    private var editorColumn: some View {
+    private func editorColumn(_ lang: AppLanguage) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
-                    Label("证明脚本 (by ...)", systemImage: "chevron.left.forwardslash.chevron.right")
+                    Label(lang.t("Proof Script (by ...)", "证明脚本 (by ...)"), systemImage: "chevron.left.forwardslash.chevron.right")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
 
@@ -133,7 +131,7 @@ public struct ProofWorkbenchView: View {
                         PlatformHaptics.tap()
                         session.undoLastLine()
                     } label: {
-                        Label("撤销", systemImage: "arrow.uturn.backward")
+                        Label(lang.t("Undo", "撤销"), systemImage: "arrow.uturn.backward")
                             .font(.caption.weight(.medium))
                     }
                     .buttonStyle(.bordered)
@@ -143,7 +141,7 @@ public struct ProofWorkbenchView: View {
                         PlatformHaptics.tap()
                         session.resetScript()
                     } label: {
-                        Label("重置", systemImage: "trash")
+                        Label(lang.t("Reset", "重置"), systemImage: "trash")
                             .font(.caption.weight(.medium))
                     }
                     .buttonStyle(.bordered)
@@ -152,12 +150,17 @@ public struct ProofWorkbenchView: View {
 
                 ZStack(alignment: .topLeading) {
                     if session.script.isEmpty {
-                        Text("点击下方 Tactic 卡片拼装，或直接输入 Lean 4 策略（支持 \\to \\iff 等反斜杠补全）...")
-                            .font(.system(.footnote, design: .monospaced))
-                            .foregroundStyle(.tertiary)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 12)
-                            .allowsHitTesting(false)
+                        Text(
+                            lang.t(
+                                "Tap tactic chips below or type Lean 4 tactics (supports \\to, \\iff, etc.)...",
+                                "点击下方 Tactic 卡片拼装，或直接输入 Lean 4 策略（支持 \\to \\iff 等反斜杠补全）..."
+                            )
+                        )
+                        .font(.system(.footnote, design: .monospaced))
+                        .foregroundStyle(.tertiary)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 12)
+                        .allowsHitTesting(false)
                     }
 
                     TextEditor(
@@ -184,7 +187,7 @@ public struct ProofWorkbenchView: View {
 
                 HStack {
                     Toggle(isOn: $session.autoConvertUnicode) {
-                        Text("输入 \\to 等反斜杠自动转 Unicode")
+                        Text(lang.t("Auto-convert \\to shortcuts to Unicode", "输入 \\to 等反斜杠自动转 Unicode"))
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
@@ -200,19 +203,21 @@ public struct ProofWorkbenchView: View {
                     .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
             )
 
-            // 诊断与错误提示面板
             if let diagnostics = session.evaluation?.diagnostics, !diagnostics.isEmpty {
-                diagnosticsCard(diagnostics)
+                diagnosticsCard(diagnostics, lang: lang)
             }
         }
     }
 
-    private func stepTraceCard(_ snapshots: [ProofLineSnapshot]) -> some View {
+    private func stepTraceCard(_ snapshots: [ProofLineSnapshot], lang: AppLanguage) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Label("分步推演（点击行可回看当时 Goal）", systemImage: "list.number")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                Label(
+                    lang.t("Step Trace (tap a line to inspect Goal)", "分步推演（点击行可回看当时 Goal）"),
+                    systemImage: "list.number"
+                )
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
                 Spacer()
             }
 
@@ -262,7 +267,7 @@ public struct ProofWorkbenchView: View {
         )
     }
 
-    private func diagnosticsCard(_ diagnostics: [ProofDiagnostic]) -> some View {
+    private func diagnosticsCard(_ diagnostics: [ProofDiagnostic], lang: AppLanguage) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(diagnostics) { diag in
                 let accent: Color = diag.severity == .error ? .red : .orange
@@ -270,9 +275,14 @@ public struct ProofWorkbenchView: View {
                     HStack(spacing: 6) {
                         Image(systemName: diag.severity == .error ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill")
                             .foregroundStyle(accent)
-                        Text("第 \(diag.lineNumber) 行 · \(diag.severity == .error ? "策略错误" : "提示")")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(accent)
+                        Text(
+                            lang.t(
+                                "Line \(diag.lineNumber) · \(diag.severity == .error ? "Tactic Error" : "Notice")",
+                                "第 \(diag.lineNumber) 行 · \(diag.severity == .error ? "策略错误" : "提示")"
+                            )
+                        )
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(accent)
                         Spacer()
 
                         if diag.severity == .error, let onRecordMistake {
@@ -284,8 +294,11 @@ public struct ProofWorkbenchView: View {
                                     mistakeSaved = false
                                 }
                             } label: {
-                                Label(mistakeSaved ? "已记错题" : "记入错题本", systemImage: mistakeSaved ? "checkmark" : "bookmark.fill")
-                                    .font(.caption2.weight(.medium))
+                                Label(
+                                    mistakeSaved ? lang.t("Saved", "已记错题") : lang.t("Save Note", "记入错题本"),
+                                    systemImage: mistakeSaved ? "checkmark" : "bookmark.fill"
+                                )
+                                .font(.caption2.weight(.medium))
                             }
                             .buttonStyle(.bordered)
                             .controlSize(.mini)
@@ -297,7 +310,7 @@ public struct ProofWorkbenchView: View {
                         .foregroundStyle(.primary)
 
                     if let suggestion = diag.suggestion {
-                        Text("💡 建议：\(suggestion)")
+                        Text(lang.t("💡 Tip: \(suggestion)", "💡 建议：\(suggestion)"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -313,7 +326,7 @@ public struct ProofWorkbenchView: View {
         }
     }
 
-    private var hintsSection: some View {
+    private func hintsSection(_ lang: AppLanguage) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Button {
@@ -322,8 +335,8 @@ public struct ProofWorkbenchView: View {
                 } label: {
                     Label(
                         session.revealedHintCount < challenge.hints.count
-                            ? "获取提示 (\(session.revealedHintCount)/\(challenge.hints.count))"
-                            : "已展示全部提示",
+                            ? lang.t("Hint (\(session.revealedHintCount)/\(challenge.hints.count))", "获取提示 (\(session.revealedHintCount)/\(challenge.hints.count))")
+                            : lang.t("All Hints Shown", "已展示全部提示"),
                         systemImage: "lightbulb.fill"
                     )
                     .font(.caption.weight(.semibold))
@@ -338,7 +351,7 @@ public struct ProofWorkbenchView: View {
                     PlatformHaptics.tap()
                     session.applyReferenceSolution()
                 } label: {
-                    Label("填入参考证明", systemImage: "wand.and.stars")
+                    Label(lang.t("Show Solution", "填入参考证明"), systemImage: "wand.and.stars")
                         .font(.caption.weight(.medium))
                 }
                 .buttonStyle(.bordered)
@@ -348,7 +361,7 @@ public struct ProofWorkbenchView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(0..<min(session.revealedHintCount, challenge.hints.count), id: \.self) { idx in
                         HStack(alignment: .top, spacing: 8) {
-                            Text("提示 \(idx + 1)")
+                            Text(lang.t("Hint \(idx + 1)", "提示 \(idx + 1)"))
                                 .font(.caption2.weight(.bold))
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)

@@ -11,6 +11,16 @@ public enum TacticCategory: String, CaseIterable, Identifiable, Codable, Sendabl
 
     public var id: String { rawValue }
 
+    public func localizedTitle(_ lang: AppLanguage) -> String {
+        switch self {
+        case .intro: return lang.t("Intro & Closing", "引入与完结")
+        case .logic: return lang.t("Logic", "逻辑推理")
+        case .rewriting: return lang.t("Rewriting", "等式与重写")
+        case .structure: return lang.t("Cases & Induction", "拆解与归纳")
+        case .automation: return lang.t("Automation", "自动化策略")
+        }
+    }
+
     public var iconName: String {
         switch self {
         case .intro: return "arrow.down.right.circle"

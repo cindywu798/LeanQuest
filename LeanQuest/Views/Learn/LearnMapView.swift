@@ -1,32 +1,49 @@
 import SwiftUI
 
-/// 闯关式 Lean 4 学习地图首页
+/// Chapter & lesson roadmap home screen
 public struct LearnMapView: View {
     @Environment(AppStore.self) private var store
     @Binding public var navigationPath: NavigationPath
+    @State private var showSettings = false
 
     public init(navigationPath: Binding<NavigationPath>) {
         self._navigationPath = navigationPath
     }
 
     public var body: some View {
+        let lang = store.language
+
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                heroProgressCard
+                heroProgressCard(lang)
 
-                ForEach(CurriculumData.chapters) { chapter in
-                    chapterSection(chapter)
+                ForEach(store.chapters) { chapter in
+                    chapterSection(chapter, lang: lang)
                 }
             }
             .padding()
         }
         .background(Color.surfaceBackground)
         .navigationTitle("LeanQuest")
+        .toolbar {
+            ToolbarItem(placement: .automatic) {
+                Button {
+                    PlatformHaptics.tap()
+                    showSettings = true
+                } label: {
+                    Image(systemName: "gearshape")
+                }
+                .accessibilityLabel(lang.t("Settings", "设置"))
+            }
+        }
+        .sheet(isPresented: $showSettings) {
+            SettingsSheetView()
+        }
     }
 
-    // MARK: - 顶部每日打卡与继续学习 Hero 卡片
+    // MARK: - Hero Progress & Quick Resume Card
 
-    private var heroProgressCard: some View {
+    private func heroProgressCard(_ lang: AppLanguage) -> some View {
         let nextLesson = store.nextRecommendedLesson
 
         return VStack(alignment: .leading, spacing: 14) {
@@ -35,11 +52,16 @@ public struct LearnMapView: View {
                     Text("Lv.\(store.currentLevel) · \(store.levelTitle)")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(Color.accentColor)
-                    Text("Lean 4 证明工坊")
+                    Text(lang.t("Lean 4 Proof Lab", "Lean 4 证明工坊"))
                         .font(.title2.bold())
-                    Text("已完成 \(store.completedCount)/\(store.totalLessonCount) 关 · 累计 \(store.progress.totalXP) XP")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                    Text(
+                        lang.t(
+                            "\(store.completedCount)/\(store.totalLessonCount) Lessons · \(store.progress.totalXP) XP",
+                            "已完成 \(store.completedCount)/\(store.totalLessonCount) 关 · 累计 \(store.progress.totalXP) XP"
+                        )
+                    )
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
                 }
 
                 Spacer()
@@ -51,7 +73,7 @@ public struct LearnMapView: View {
                         Text("\(store.currentStreakDays)")
                             .font(.title3.bold().monospacedDigit())
                     }
-                    Text("连续天数")
+                    Text(lang.t("Day Streak", "连续天数"))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -61,10 +83,10 @@ public struct LearnMapView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
 
-            // 今日 XP 目标进度条
+            // Today's XP goal progress
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text("今日打卡目标")
+                    Text(lang.t("Daily Goal", "今日打卡目标"))
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -76,16 +98,20 @@ public struct LearnMapView: View {
                     .tint(store.todayGoalRatio >= 1 ? .green : Color.accentColor)
             }
 
-            // 一键继续学习 CTA
+            // Primary resume CTA
             Button {
                 PlatformHaptics.tap()
-                navigationPath.append(nextLesson)
+                navigationPath.append(nextLesson.id)
             } label: {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(store.completedCount == 0 ? "开始第一课" : "继续下一关")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.white.opacity(0.85))
+                        Text(
+                            store.completedCount == 0
+                                ? lang.t("Start Lesson 1", "开始第一课")
+                                : lang.t("Continue Learning", "继续下一关")
+                        )
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.85))
                         Text("\(nextLesson.code) \(nextLesson.title)")
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(.white)
@@ -117,9 +143,9 @@ public struct LearnMapView: View {
         )
     }
 
-    // MARK: - 章节与闯关节点卡片
+    // MARK: - Chapter & Lesson Cards
 
-    private func chapterSection(_ chapter: Chapter) -> some View {
+    private func chapterSection(_ chapter: Chapter, lang: AppLanguage) -> some View {
         let tint = Color(hex: chapter.accentHex)
         let doneCount = store.chapterCompletionCount(chapter)
         let progress = store.chapterProgress(chapter)
@@ -137,9 +163,14 @@ public struct LearnMapView: View {
 
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
-                        Text("第 \(chapter.number) 章 · \(chapter.difficulty.rawValue)")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(tint)
+                        Text(
+                            lang.t(
+                                "Chapter \(chapter.number) · \(chapter.difficulty.localizedTitle(lang))",
+                                "第 \(chapter.number) 章 · \(chapter.difficulty.localizedTitle(lang))"
+                            )
+                        )
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(tint)
                         Spacer()
                         Text("\(doneCount)/\(chapter.lessons.count)")
                             .font(.caption.monospacedDigit().weight(.semibold))
@@ -158,7 +189,7 @@ public struct LearnMapView: View {
 
             VStack(spacing: 8) {
                 ForEach(Array(chapter.lessons.enumerated()), id: \.element.id) { idx, lesson in
-                    lessonRow(lesson: lesson, tint: tint, isLast: idx == chapter.lessons.count - 1)
+                    lessonRow(lesson: lesson, tint: tint, isLast: idx == chapter.lessons.count - 1, lang: lang)
                 }
             }
         }
@@ -171,16 +202,15 @@ public struct LearnMapView: View {
         )
     }
 
-    private func lessonRow(lesson: Lesson, tint: Color, isLast: Bool) -> some View {
+    private func lessonRow(lesson: Lesson, tint: Color, isLast: Bool, lang: AppLanguage) -> some View {
         let completed = store.isCompleted(lesson)
         let isNext = store.nextRecommendedLesson.id == lesson.id
 
         return Button {
             PlatformHaptics.tap()
-            navigationPath.append(lesson)
+            navigationPath.append(lesson.id)
         } label: {
             HStack(spacing: 12) {
-                // 节点图标
                 ZStack {
                     Circle()
                         .fill(completed ? Color.green : (isNext ? tint : Color.primary.opacity(0.08)))
@@ -202,7 +232,7 @@ public struct LearnMapView: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
                         if isNext && !completed {
-                            Text("推荐")
+                            Text(lang.t("Next", "推荐"))
                                 .font(.system(size: 10, weight: .bold))
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)

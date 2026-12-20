@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Lean 4 Tactic 速查手册（分类筛选、关键词搜索、收藏、Before/After Goal 对比与一键复制）
+/// Lean 4 Tactic Reference Manual (filter, search, bookmark, Before/After Goal diffs, one-tap copy)
 public struct TacticReferenceView: View {
     @Environment(AppStore.self) private var store
     @State private var searchText: String = ""
@@ -10,7 +10,7 @@ public struct TacticReferenceView: View {
     @State private var copiedId: String?
 
     private var filteredTactics: [TacticDoc] {
-        TacticCatalogData.all.filter { doc in
+        store.tactics.filter { doc in
             if showBookmarksOnly && !store.isBookmarked(tacticId: doc.id) {
                 return false
             }
@@ -31,23 +31,25 @@ public struct TacticReferenceView: View {
     public init() {}
 
     public var body: some View {
+        let lang = store.language
+
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                // 分类筛选横条
+                // Category filter bar
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        filterPill(title: "全部", isSelected: selectedCategory == nil && !showBookmarksOnly) {
+                        filterPill(title: lang.t("All", "全部"), isSelected: selectedCategory == nil && !showBookmarksOnly) {
                             selectedCategory = nil
                             showBookmarksOnly = false
                         }
 
-                        filterPill(title: "★ 已收藏", isSelected: showBookmarksOnly) {
+                        filterPill(title: lang.t("★ Saved", "★ 已收藏"), isSelected: showBookmarksOnly) {
                             showBookmarksOnly.toggle()
                             if showBookmarksOnly { selectedCategory = nil }
                         }
 
                         ForEach(TacticCategory.allCases) { category in
-                            filterPill(title: category.rawValue, isSelected: selectedCategory == category) {
+                            filterPill(title: category.localizedTitle(lang), isSelected: selectedCategory == category) {
                                 showBookmarksOnly = false
                                 selectedCategory = (selectedCategory == category) ? nil : category
                             }
@@ -58,15 +60,20 @@ public struct TacticReferenceView: View {
 
                 if filteredTactics.isEmpty {
                     ContentUnavailableView(
-                        "未找到匹配的 Tactic",
+                        lang.t("No Matching Tactics", "未找到匹配的 Tactic"),
                         systemImage: "magnifyingglass",
-                        description: Text("尝试搜索 intro、rw、induction 或取消收藏筛选。")
+                        description: Text(
+                            lang.t(
+                                "Try searching intro, rw, induction, or clear your bookmark filter.",
+                                "尝试搜索 intro、rw、induction 或取消收藏筛选。"
+                            )
+                        )
                     )
                     .padding(.top, 40)
                 } else {
                     LazyVStack(spacing: 12) {
                         ForEach(filteredTactics) { doc in
-                            tacticCard(doc)
+                            tacticCard(doc, lang: lang)
                         }
                     }
                 }
@@ -74,8 +81,11 @@ public struct TacticReferenceView: View {
             .padding()
         }
         .background(Color.surfaceBackground)
-        .searchable(text: $searchText, prompt: "搜索策略名称或用途（如 rw、归纳、等价）")
-        .navigationTitle("Tactic 速查手册")
+        .searchable(
+            text: $searchText,
+            prompt: lang.t("Search tactics (e.g. rw, induction, ring)", "搜索策略名称或用途（如 rw、归纳、等价）")
+        )
+        .navigationTitle(lang.t("Tactic Reference", "Tactic 速查手册"))
     }
 
     private func filterPill(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
@@ -98,7 +108,7 @@ public struct TacticReferenceView: View {
         .buttonStyle(.plain)
     }
 
-    private func tacticCard(_ doc: TacticDoc) -> some View {
+    private func tacticCard(_ doc: TacticDoc, lang: AppLanguage) -> some View {
         let isExpanded = expandedTacticId == doc.id
         let isStarred = store.isBookmarked(tacticId: doc.id)
 
@@ -118,7 +128,7 @@ public struct TacticReferenceView: View {
                             .foregroundStyle(doc.isCoreLean4 ? .teal : .purple)
                             .clipShape(Capsule())
 
-                        Text(doc.category.rawValue)
+                        Text(doc.category.localizedTitle(lang))
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
@@ -159,14 +169,13 @@ public struct TacticReferenceView: View {
                     .foregroundStyle(.secondary)
                     .lineSpacing(3)
 
-                // Before / After Goal 直观变化对比
                 HStack(alignment: .top, spacing: 8) {
-                    goalCompareBox(title: "执行前 Goal", content: doc.beforeGoal, tint: .secondary)
+                    goalCompareBox(title: lang.t("Before Goal", "执行前 Goal"), content: doc.beforeGoal, tint: .secondary)
                     Image(systemName: "arrow.right")
                         .font(.caption.bold())
                         .foregroundStyle(Color.accentColor)
                         .padding(.top, 22)
-                    goalCompareBox(title: "执行后 Goal", content: doc.afterGoal, tint: .green)
+                    goalCompareBox(title: lang.t("After Goal", "执行后 Goal"), content: doc.afterGoal, tint: .green)
                 }
 
                 HStack {

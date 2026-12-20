@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// 实时 Lean 4 Infoview（Goal 状态视图）
-/// 模拟 VS Code Lean 4 插件的核心体验：动态展示假设上下文、新增高亮、多子目标与待证目标 ⊢
+/// Live Lean 4 Infoview (Goal state inspector with hypothesis highlighting and multi-subgoal tabs)
 public struct InfoviewPanel: View {
     public let goals: [ProofGoal]
     public let usedSorry: Bool
     public let inspectedLine: Int?
     public let onClearInspection: () -> Void
 
+    @Environment(AppStore.self) private var store
     @Environment(\.colorScheme) private var colorScheme
     @State private var selectedGoalIndex: Int = 0
 
@@ -24,14 +24,16 @@ public struct InfoviewPanel: View {
     }
 
     public var body: some View {
+        let lang = store.language
+
         VStack(alignment: .leading, spacing: 10) {
-            // 顶部状态栏
+            // Top status bar
             HStack(spacing: 8) {
                 Label("Lean Infoview", systemImage: "scope")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
 
-                goalCountBadge
+                goalCountBadge(lang)
 
                 Spacer()
 
@@ -39,7 +41,7 @@ public struct InfoviewPanel: View {
                     Button(action: onClearInspection) {
                         HStack(spacing: 4) {
                             Image(systemName: "clock.arrow.circlepath")
-                            Text("第 \(line) 行 · 返回最新")
+                            Text(lang.t("Line \(line) · Latest", "第 \(line) 行 · 返回最新"))
                         }
                         .font(.caption2.weight(.semibold))
                         .padding(.horizontal, 8)
@@ -53,9 +55,9 @@ public struct InfoviewPanel: View {
             }
 
             if goals.isEmpty {
-                accomplishedCard
+                accomplishedCard(lang)
             } else {
-                // 多子目标切换条（如 constructor / induction / cases 后）
+                // Multi-subgoal switcher (e.g. constructor / induction / cases)
                 if goals.count > 1 {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
@@ -85,7 +87,7 @@ public struct InfoviewPanel: View {
 
                 let activeIdx = min(selectedGoalIndex, max(0, goals.count - 1))
                 let activeGoal = goals[activeIdx]
-                goalDetailCard(activeGoal)
+                goalDetailCard(activeGoal, lang: lang)
             }
         }
         .padding(14)
@@ -103,9 +105,9 @@ public struct InfoviewPanel: View {
     }
 
     @ViewBuilder
-    private var goalCountBadge: some View {
+    private func goalCountBadge(_ lang: AppLanguage) -> some View {
         if goals.isEmpty {
-            Text(usedSorry ? "含 sorry" : "No goals")
+            Text(usedSorry ? lang.t("Has sorry", "含 sorry") : "No goals")
                 .font(.caption2.monospaced().weight(.semibold))
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
@@ -123,19 +125,28 @@ public struct InfoviewPanel: View {
         }
     }
 
-    private var accomplishedCard: some View {
+    private func accomplishedCard(_ lang: AppLanguage) -> some View {
         HStack(spacing: 12) {
             Image(systemName: usedSorry ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                 .font(.title2)
                 .foregroundStyle(usedSorry ? .orange : .green)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(usedSorry ? "证明包含 sorry（未真正证毕）" : "No goals — Goals accomplished! 🎉")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(usedSorry ? .orange : .green)
-                Text(usedSorry ? "请替换 sorry 为完整策略，以通过 Lean 4 严格核验。" : "所有子目标已全部闭合，这是一份完整的形式化证明！")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text(
+                    usedSorry
+                        ? lang.t("Proof uses sorry (incomplete)", "证明包含 sorry（未真正证毕）")
+                        : "No goals — Goals accomplished! 🎉"
+                )
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(usedSorry ? .orange : .green)
+
+                Text(
+                    usedSorry
+                        ? lang.t("Replace sorry with valid tactics to pass strict verification.", "请替换 sorry 为完整策略，以通过 Lean 4 严格核验。")
+                        : lang.t("Every subgoal is closed — this is a complete formal proof!", "所有子目标已全部闭合，这是一份完整的形式化证明！")
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
             Spacer()
         }
@@ -144,7 +155,7 @@ public struct InfoviewPanel: View {
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
-    private func goalDetailCard(_ goal: ProofGoal) -> some View {
+    private func goalDetailCard(_ goal: ProofGoal, lang: AppLanguage) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if let tag = goal.caseTag {
                 Text(tag)
@@ -152,9 +163,9 @@ public struct InfoviewPanel: View {
                     .foregroundStyle(.orange)
             }
 
-            // 上下文假设区
+            // Local hypotheses
             if goal.hypotheses.isEmpty {
-                Text("（当前无局部假设）")
+                Text(lang.t("(No local hypotheses)", "（当前无局部假设）"))
                     .font(.caption)
                     .foregroundStyle(.tertiary)
             } else {
@@ -191,7 +202,7 @@ public struct InfoviewPanel: View {
 
             Divider()
 
-            // 待证目标区 ⊢
+            // Goal target ⊢
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("⊢")
                     .font(.system(.body, design: .monospaced).weight(.bold))

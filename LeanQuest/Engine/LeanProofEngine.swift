@@ -6,10 +6,22 @@ import Foundation
 /// 逐行计算 Infoview Goals 与中文诊断信息，让移动端学习无需配置外部编译器即可获得即时反馈。
 public final class LeanProofEngine: Sendable {
 
-    public init() {}
+    private let lang: AppLanguage
 
-    /// 评估完整证明脚本，返回逐行快照、最终目标与错误提示
-    public func evaluate(script: String, initialGoal: ProofGoal) -> ProofEvaluationResult {
+    public init(language: AppLanguage = .english) {
+        self.lang = language
+    }
+
+    @inline(__always)
+    private func t(_ en: String, _ zh: String) -> String {
+        lang.t(en, zh)
+    }
+
+    /// Evaluate a full proof script, returning per-line snapshots, final goals, and localized diagnostics
+    public func evaluate(script: String, initialGoal: ProofGoal, language: AppLanguage? = nil) -> ProofEvaluationResult {
+        if let language, language != self.lang {
+            return LeanProofEngine(language: language).evaluate(script: script, initialGoal: initialGoal)
+        }
         var goals: [ProofGoal] = [initialGoal]
         var snapshots: [ProofLineSnapshot] = []
         var diagnostics: [ProofDiagnostic] = []
@@ -29,7 +41,7 @@ public final class LeanProofEngine: Sendable {
                         rawLine: rawLine,
                         tacticName: nil,
                         goalsAfter: goals,
-                        summary: "注释或空行"
+                        summary: t("Comment or blank line", "注释或空行")
                     )
                 )
                 continue
@@ -44,7 +56,7 @@ public final class LeanProofEngine: Sendable {
                         rawLine: rawLine,
                         tacticName: "case",
                         goalsAfter: goals,
-                        summary: "聚焦当前子目标"
+                        summary: t("Focus active subgoal", "聚焦当前子目标")
                     )
                 )
                 continue
@@ -55,8 +67,8 @@ public final class LeanProofEngine: Sendable {
                 let diag = ProofDiagnostic(
                     lineNumber: lineNumber,
                     severity: .warning,
-                    message: "所有目标在此行之前已经证毕，多余策略 `\(normalizedCommand)` 无需执行。",
-                    suggestion: "可以删除多余的策略行。"
+                    message: t("All goals were already solved before this line; extra tactic `\(normalizedCommand)` is unnecessary.", "所有目标在此行之前已经证毕，多余策略 `\(normalizedCommand)` 无需执行。"),
+                    suggestion: t("You can remove the extra tactic line.", "可以删除多余的策略行。")
                 )
                 diagnostics.append(diag)
                 snapshots.append(
@@ -65,7 +77,7 @@ public final class LeanProofEngine: Sendable {
                         rawLine: rawLine,
                         tacticName: firstWord(normalizedCommand),
                         goalsAfter: goals,
-                        summary: "目标已全部完成",
+                        summary: t("All goals already solved", "目标已全部完成"),
                         diagnostic: diag
                     )
                 )
@@ -182,7 +194,7 @@ public final class LeanProofEngine: Sendable {
             return handleHave(args: args, active: active, remaining: remaining, lineNumber: lineNumber)
         case "exfalso":
             let updated = ProofGoal(caseTag: active.caseTag, hypotheses: active.hypotheses, target: "False")
-            return StepOutcome(goals: [updated] + remaining, summary: "已切换目标为导出矛盾 ⊢ False")
+            return StepOutcome(goals: [updated] + remaining, summary: t("Switched goal to contradiction ⊢ False", "已切换目标为导出矛盾 ⊢ False"))
         case "contradiction":
             return handleContradiction(active: active, remaining: remaining, lineNumber: lineNumber)
         case "simp":
@@ -193,26 +205,26 @@ public final class LeanProofEngine: Sendable {
             return handleOmega(active: active, remaining: remaining, lineNumber: lineNumber)
         case "trivial":
             if LeanExpressionParser.canonical(active.target) == "True" {
-                return StepOutcome(goals: remaining, summary: "True 恒成立，关闭当前目标")
+                return StepOutcome(goals: remaining, summary: t("True holds trivially — goal closed", "True 恒成立，关闭当前目标"))
             }
             return handleRfl(active: active, remaining: remaining, lineNumber: lineNumber)
         case "sorry":
             let warn = ProofDiagnostic(
                 lineNumber: lineNumber,
                 severity: .warning,
-                message: "使用了 sorry 临时跳过当前目标，完整通关需要补全证明。",
-                suggestion: "可点击提示查看正确策略。"
+                message: t("Used `sorry` to temporarily skip a goal; replace it with a real proof to complete the lesson.", "使用了 sorry 临时跳过当前目标，完整通关需要补全证明。"),
+                suggestion: t("Tap Hints to see the recommended tactic.", "可点击提示查看正确策略。")
             )
-            return StepOutcome(goals: remaining, summary: "临时跳过当前目标 (sorry)", diagnostic: warn, usedSorry: true)
+            return StepOutcome(goals: remaining, summary: t("Temporarily skipped goal (sorry)", "临时跳过当前目标 (sorry)"), diagnostic: warn, usedSorry: true)
         default:
             return StepOutcome(
                 goals: goals,
-                summary: "未知策略 `\(tactic)`",
+                summary: t("Unknown tactic `\(tactic)`", "未知策略 `\(tactic)`"),
                 diagnostic: ProofDiagnostic(
                     lineNumber: lineNumber,
                     severity: .error,
-                    message: "未识别的策略 `\(tactic)`。",
-                    suggestion: "常用策略：intro、exact、apply、rfl、constructor、cases、rcases、rw、induction、simp、ring、omega。"
+                    message: t("Unrecognized tactic `\(tactic)`.", "未识别的策略 `\(tactic)`。"),
+                    suggestion: t("Common tactics: intro, exact, apply, rfl, constructor, cases, rcases, rw, induction, simp, ring, omega.", "常用策略：intro、exact、apply、rfl、constructor、cases、rcases、rw、induction、simp、ring、omega。")
                 )
             )
         }
@@ -223,44 +235,44 @@ public final class LeanProofEngine: Sendable {
     private func handleRfl(active: ProofGoal, remaining: [ProofGoal], lineNumber: Int) -> StepOutcome {
         if let (lhs, rhs) = LeanExpressionParser.splitTopLevel(active.target, by: "=") {
             if LeanExpressionParser.isDefinitionallyEqual(lhs, rhs) {
-                return StepOutcome(goals: remaining, summary: "两边定义相等，rfl 关闭目标 ✓")
+                return StepOutcome(goals: remaining, summary: t("Both sides are definitionally equal — closed by rfl ✓", "两边定义相等，rfl 关闭目标 ✓"))
             }
             // 专门对初学者最经典的 `0 + n = n` 给出精准教学提示！
             if LeanExpressionParser.canonical(lhs).hasPrefix("0 + ") {
                 return StepOutcome(
                     goals: [active] + remaining,
-                    summary: "rfl 失败",
+                    summary: t("rfl failed", "rfl 失败"),
                     diagnostic: ProofDiagnostic(
                         lineNumber: lineNumber,
                         severity: .error,
-                        message: "rfl 无法证明 `\(active.target)`：在 Lean 4 中 Nat.add 按右参数递归，因此 n + 0 = n 是定义相等，但 0 + n = n 不是。",
-                        suggestion: "请尝试使用 `induction n` 对自然数进行数学归纳！"
+                        message: t("rfl cannot prove `\(active.target)`: in Lean 4, Nat.add recurses on the right argument, so n + 0 = n holds by definition while 0 + n = n does not.", "rfl 无法证明 `\(active.target)`：在 Lean 4 中 Nat.add 按右参数递归，因此 n + 0 = n 是定义相等，但 0 + n = n 不是。"),
+                        suggestion: t("Try using `induction n` to prove it by mathematical induction!", "请尝试使用 `induction n` 对自然数进行数学归纳！")
                     )
                 )
             }
             return StepOutcome(
                 goals: [active] + remaining,
-                summary: "rfl 失败",
+                summary: t("rfl failed", "rfl 失败"),
                 diagnostic: ProofDiagnostic(
                     lineNumber: lineNumber,
                     severity: .error,
-                    message: "等式两边 `\(lhs)` 与 `\(rhs)` 并非定义相等，rfl 无法直接关闭目标。",
-                    suggestion: "先用 rw [...] 改写等式，或使用 ring / simp / induction。"
+                    message: t("`\(lhs)` and `\(rhs)` are not definitionally equal, so rfl cannot close this goal directly.", "等式两边 `\(lhs)` 与 `\(rhs)` 并非定义相等，rfl 无法直接关闭目标。"),
+                    suggestion: t("Try rewriting with `rw [...]` first, or use `ring`, `simp`, or `induction`.", "先用 rw [...] 改写等式，或使用 ring / simp / induction。")
                 )
             )
         }
         if let (lhs, rhs) = LeanExpressionParser.splitTopLevel(active.target, by: "↔"),
            LeanExpressionParser.semanticallyEqual(lhs, rhs) {
-            return StepOutcome(goals: remaining, summary: "等价式两边相同，rfl 关闭目标 ✓")
+            return StepOutcome(goals: remaining, summary: t("Both sides of ↔ are identical — closed by rfl ✓", "等价式两边相同，rfl 关闭目标 ✓"))
         }
         return StepOutcome(
             goals: [active] + remaining,
-            summary: "rfl 失败",
+            summary: t("rfl failed", "rfl 失败"),
             diagnostic: ProofDiagnostic(
                 lineNumber: lineNumber,
                 severity: .error,
-                message: "当前目标 `\(active.target)` 不是等式或等价式，不能使用 rfl。",
-                suggestion: "若目标已有对应假设，请尝试 `exact` 或 `intro`。"
+                message: t("Current goal `\(active.target)` is neither an equality nor an equivalence, so rfl does not apply.", "当前目标 `\(active.target)` 不是等式或等价式，不能使用 rfl。"),
+                suggestion: t("Try `exact` if a matching hypothesis exists, or `intro` for implications.", "若目标已有对应假设，请尝试 `exact` 或 `intro`。")
             )
         )
     }
@@ -298,12 +310,12 @@ public final class LeanProofEngine: Sendable {
             } else {
                 return StepOutcome(
                     goals: [active] + remaining,
-                    summary: "intro 失败",
+                    summary: t("intro failed", "intro 失败"),
                     diagnostic: ProofDiagnostic(
                         lineNumber: lineNumber,
                         severity: .error,
-                        message: "当前目标 `\(currentTarget)` 不是蕴含 (→)、否定 (¬) 或全称量词 (∀)，无法继续 intro `\(requestedName)`。",
-                        suggestion: "观察 Infoview 中的 ⊢ 目标结构，再选择合适的策略。"
+                        message: t("Current goal `\(currentTarget)` is not an implication (→), negation (¬), or ∀, so `intro \(requestedName)` cannot proceed.", "当前目标 `\(currentTarget)` 不是蕴含 (→)、否定 (¬) 或全称量词 (∀)，无法继续 intro `\(requestedName)`。"),
+                        suggestion: t("Inspect the ⊢ target structure in Infoview and pick a matching tactic.", "观察 Infoview 中的 ⊢ 目标结构，再选择合适的策略。")
                     )
                 )
             }
@@ -312,7 +324,7 @@ public final class LeanProofEngine: Sendable {
         let updatedGoal = ProofGoal(caseTag: active.caseTag, hypotheses: currentHypotheses, target: currentTarget)
         return StepOutcome(
             goals: [updatedGoal] + remaining,
-            summary: "引入假设：\(introduced.joined(separator: ", "))"
+            summary: t("Introduced: \(introduced.joined(separator: ", "))", "引入假设：\(introduced.joined(separator: ", "))")
         )
     }
 
@@ -321,12 +333,12 @@ public final class LeanProofEngine: Sendable {
         guard !term.isEmpty else {
             return StepOutcome(
                 goals: [active] + remaining,
-                summary: "缺少参数",
+                summary: t("Missing argument", "缺少参数"),
                 diagnostic: ProofDiagnostic(
                     lineNumber: lineNumber,
                     severity: .error,
-                    message: "exact 后需要提供证明项，例如 `exact hp`。",
-                    suggestion: "查看 Infoview 上下文中有哪条假设的类型与 ⊢ 完全一致。"
+                    message: t("`exact` requires a proof term, e.g. `exact hp`.", "exact 后需要提供证明项，例如 `exact hp`。"),
+                    suggestion: t("Check which hypothesis in Infoview has the exact same type as ⊢.", "查看 Infoview 上下文中有哪条假设的类型与 ⊢ 完全一致。")
                 )
             )
         }
@@ -338,16 +350,16 @@ public final class LeanProofEngine: Sendable {
         // 1. 直接匹配上下文中的某条假设
         if let matched = active.hypotheses.first(where: { $0.name == term }) {
             if LeanExpressionParser.semanticallyEqual(matched.type, active.target) {
-                return StepOutcome(goals: remaining, summary: "使用假设 `\(term)` 精确关闭目标 ✓")
+                return StepOutcome(goals: remaining, summary: t("Closed goal with exact hypothesis `\(term)` ✓", "使用假设 `\(term)` 精确关闭目标 ✓"))
             }
             return StepOutcome(
                 goals: [active] + remaining,
-                summary: "类型不匹配",
+                summary: t("Type mismatch", "类型不匹配"),
                 diagnostic: ProofDiagnostic(
                     lineNumber: lineNumber,
                     severity: .error,
-                    message: "假设 `\(term)` 的类型是 `\(matched.type)`，但当前目标是 `\(active.target)`。",
-                    suggestion: "检查目标所需的命题类型，或先用 apply / constructor 转换目标。"
+                    message: t("Hypothesis `\(term)` has type `\(matched.type)`, which does not match goal `\(active.target)`.", "假设 `\(term)` 的类型是 `\(matched.type)`，但当前目标是 `\(active.target)`。"),
+                    suggestion: t("Check the required goal type, or transform the goal with `apply` / `constructor` first.", "检查目标所需的命题类型，或先用 apply / constructor 转换目标。")
                 )
             )
         }
@@ -360,7 +372,7 @@ public final class LeanProofEngine: Sendable {
                     let okL = termHasType(leftTerm, expected: goalL, hypotheses: active.hypotheses)
                     let okR = termHasType(rightTerm, expected: goalR, hypotheses: active.hypotheses)
                     if okL && okR {
-                        return StepOutcome(goals: remaining, summary: "用构造子 `\(term)` 关闭合取目标 ✓")
+                        return StepOutcome(goals: remaining, summary: t("Closed conjunction goal with constructor `\(term)` ✓", "用构造子 `\(term)` 关闭合取目标 ✓"))
                     }
                 }
                 if let exists = LeanExpressionParser.parseExists(active.target) {
@@ -372,10 +384,10 @@ public final class LeanProofEngine: Sendable {
                     if rightTerm == "rfl",
                        let (el, er) = LeanExpressionParser.splitTopLevel(instantiated, by: "="),
                        LeanExpressionParser.isDefinitionallyEqual(el, er) {
-                        return StepOutcome(goals: remaining, summary: "提供见证者 `\(leftTerm)` 并以 rfl 证毕 ✓")
+                        return StepOutcome(goals: remaining, summary: t("Supplied witness `\(leftTerm)` and closed by rfl ✓", "提供见证者 `\(leftTerm)` 并以 rfl 证毕 ✓"))
                     }
                     if termHasType(rightTerm, expected: instantiated, hypotheses: active.hypotheses) {
-                        return StepOutcome(goals: remaining, summary: "用存在构造子 `\(term)` 关闭目标 ✓")
+                        return StepOutcome(goals: remaining, summary: t("Closed existential goal with `\(term)` ✓", "用存在构造子 `\(term)` 关闭目标 ✓"))
                     }
                 }
             }
@@ -386,46 +398,46 @@ public final class LeanProofEngine: Sendable {
            let (goalL, _) = LeanExpressionParser.splitTopLevel(active.target, by: "∨") {
             let sub = String(term.dropFirst("Or.inl ".count)).trimmingCharacters(in: .whitespaces)
             if termHasType(sub, expected: goalL, hypotheses: active.hypotheses) {
-                return StepOutcome(goals: remaining, summary: "用 `\(term)` 关闭析取目标 ✓")
+                return StepOutcome(goals: remaining, summary: t("Closed disjunction goal with `\(term)` ✓", "用 `\(term)` 关闭析取目标 ✓"))
             }
         }
         if term.hasPrefix("Or.inr "),
            let (_, goalR) = LeanExpressionParser.splitTopLevel(active.target, by: "∨") {
             let sub = String(term.dropFirst("Or.inr ".count)).trimmingCharacters(in: .whitespaces)
             if termHasType(sub, expected: goalR, hypotheses: active.hypotheses) {
-                return StepOutcome(goals: remaining, summary: "用 `\(term)` 关闭析取目标 ✓")
+                return StepOutcome(goals: remaining, summary: t("Closed disjunction goal with `\(term)` ✓", "用 `\(term)` 关闭析取目标 ✓"))
             }
         }
 
         // 4. 支持函数/蕴含应用，如 `h hp`、`hp x`、`h x (hp x)`、`hnp hp`
         if termHasType(term, expected: active.target, hypotheses: active.hypotheses) {
-            return StepOutcome(goals: remaining, summary: "证明项 `\(term)` 匹配目标 `\(active.target)` ✓")
+            return StepOutcome(goals: remaining, summary: t("Proof term `\(term)` matches goal `\(active.target)` ✓", "证明项 `\(term)` 匹配目标 `\(active.target)` ✓"))
         }
 
         return StepOutcome(
             goals: [active] + remaining,
-            summary: "exact 失败",
+            summary: t("exact failed", "exact 失败"),
             diagnostic: ProofDiagnostic(
                 lineNumber: lineNumber,
                 severity: .error,
-                message: "无法验证证明项 `\(term)` 具有目标类型 `\(active.target)`。",
-                suggestion: "请确认标识符名称存在于上方 Infoview 假设列表中，且类型完全匹配。"
+                message: t("Could not verify that `\(term)` has goal type `\(active.target)`.", "无法验证证明项 `\(term)` 具有目标类型 `\(active.target)`。"),
+                suggestion: t("Confirm the identifier exists in the Infoview context above and matches the target type.", "请确认标识符名称存在于上方 Infoview 假设列表中，且类型完全匹配。")
             )
         )
     }
 
     private func handleAssumption(active: ProofGoal, remaining: [ProofGoal], lineNumber: Int) -> StepOutcome {
         if let match = active.hypotheses.first(where: { LeanExpressionParser.semanticallyEqual($0.type, active.target) }) {
-            return StepOutcome(goals: remaining, summary: "在上下文中找到假设 `\(match.name)`，自动关闭目标 ✓")
+            return StepOutcome(goals: remaining, summary: t("Matched context hypothesis `\(match.name)` — goal closed ✓", "在上下文中找到假设 `\(match.name)`，自动关闭目标 ✓"))
         }
         return StepOutcome(
             goals: [active] + remaining,
-            summary: "assumption 失败",
+            summary: t("assumption failed", "assumption 失败"),
             diagnostic: ProofDiagnostic(
                 lineNumber: lineNumber,
                 severity: .error,
-                message: "上下文中没有直接匹配 `\(active.target)` 的假设。",
-                suggestion: "可尝试先用 intro / apply / cases 进一步化简。"
+                message: t("No hypothesis in context directly matches `\(active.target)`.", "上下文中没有直接匹配 `\(active.target)` 的假设。"),
+                suggestion: t("Try simplifying the goal first with `intro`, `apply`, or `cases`.", "可尝试先用 intro / apply / cases 进一步化简。")
             )
         )
     }
@@ -435,26 +447,26 @@ public final class LeanProofEngine: Sendable {
         guard let hyp = active.hypotheses.first(where: { $0.name == name }) else {
             return StepOutcome(
                 goals: [active] + remaining,
-                summary: "找不到假设",
+                summary: t("Hypothesis not found", "找不到假设"),
                 diagnostic: ProofDiagnostic(
                     lineNumber: lineNumber,
                     severity: .error,
-                    message: "上下文中不存在名为 `\(name)` 的假设。",
-                    suggestion: "请查看 Infoview 顶部列出的可用假设名称。"
+                    message: t("No hypothesis named `\(name)` exists in the context.", "上下文中不存在名为 `\(name)` 的假设。"),
+                    suggestion: t("Check the available hypothesis names listed at the top of Infoview.", "请查看 Infoview 顶部列出的可用假设名称。")
                 )
             )
         }
 
         // 情况 A: 假设本身类型即目标
         if LeanExpressionParser.semanticallyEqual(hyp.type, active.target) {
-            return StepOutcome(goals: remaining, summary: "应用 `\(name)` 直接关闭目标 ✓")
+            return StepOutcome(goals: remaining, summary: t("Applied `\(name)` — goal closed ✓", "应用 `\(name)` 直接关闭目标 ✓"))
         }
 
         // 情况 B: 假设是 ¬ P（即 P → False）且目标是 False
         if let inner = LeanExpressionParser.parseNegation(hyp.type),
            LeanExpressionParser.canonical(active.target) == "False" {
             let newGoal = ProofGoal(caseTag: active.caseTag, hypotheses: active.hypotheses, target: inner)
-            return StepOutcome(goals: [newGoal] + remaining, summary: "逆向应用 `\(name) : ¬ \(inner)`，目标变为 `\(inner)`")
+            return StepOutcome(goals: [newGoal] + remaining, summary: t("Applied `\(name) : ¬ \(inner)` — new goal: `\(inner)`", "逆向应用 `\(name) : ¬ \(inner)`，目标变为 `\(inner)`"))
         }
 
         // 情况 C: 假设是 A → B（支持多级蕴含 A → B → C）
@@ -464,7 +476,7 @@ public final class LeanProofEngine: Sendable {
             }
             return StepOutcome(
                 goals: newGoals + remaining,
-                summary: "应用 `\(name)`，将目标归约为 `\(subTargets.joined(separator: "`, `"))`"
+                summary: t("Applied `\(name)` — reduced to `\(subTargets.joined(separator: "`, `"))`", "应用 `\(name)`，将目标归约为 `\(subTargets.joined(separator: "`, `"))`")
             )
         }
 
@@ -475,23 +487,23 @@ public final class LeanProofEngine: Sendable {
                     ProofGoal(caseTag: active.caseTag, hypotheses: active.hypotheses, target: $0)
                 }
                 if newGoals.isEmpty {
-                    return StepOutcome(goals: remaining, summary: "实例化并应用全称假设 `\(name)` 关闭目标 ✓")
+                    return StepOutcome(goals: remaining, summary: t("Instantiated and applied `\(name)` — goal closed ✓", "实例化并应用全称假设 `\(name)` 关闭目标 ✓"))
                 }
                 return StepOutcome(
                     goals: newGoals + remaining,
-                    summary: "实例化全称假设 `\(name)`，新目标：`\(instantiatedTargets.joined(separator: "`, `"))`"
+                    summary: t("Instantiated `\(name)` — new goal: `\(instantiatedTargets.joined(separator: "`, `"))`", "实例化全称假设 `\(name)`，新目标：`\(instantiatedTargets.joined(separator: "`, `"))`")
                 )
             }
         }
 
         return StepOutcome(
             goals: [active] + remaining,
-            summary: "apply 无法统一",
+            summary: t("apply could not unify", "apply 无法统一"),
             diagnostic: ProofDiagnostic(
                 lineNumber: lineNumber,
                 severity: .error,
-                message: "假设 `\(name) : \(hyp.type)` 的结论部分与当前目标 `\(active.target)` 不匹配。",
-                suggestion: "apply 要求假设的最终结论与当前 ⊢ 目标一致。"
+                message: t("The conclusion of `\(name) : \(hyp.type)` does not match goal `\(active.target)`.", "假设 `\(name) : \(hyp.type)` 的结论部分与当前目标 `\(active.target)` 不匹配。"),
+                suggestion: t("`apply` requires the final conclusion of the hypothesis to match the current ⊢ target.", "apply 要求假设的最终结论与当前 ⊢ 目标一致。")
             )
         )
     }
@@ -500,21 +512,21 @@ public final class LeanProofEngine: Sendable {
         if let (lhs, rhs) = LeanExpressionParser.splitTopLevel(active.target, by: "∧") {
             let g1 = ProofGoal(caseTag: "case left", hypotheses: active.hypotheses, target: lhs)
             let g2 = ProofGoal(caseTag: "case right", hypotheses: active.hypotheses, target: rhs)
-            return StepOutcome(goals: [g1, g2] + remaining, summary: "将合取目标拆分为 2 个子目标：`\(lhs)` 与 `\(rhs)`")
+            return StepOutcome(goals: [g1, g2] + remaining, summary: t("Split conjunction into 2 subgoals: `\(lhs)` and `\(rhs)`", "将合取目标拆分为 2 个子目标：`\(lhs)` 与 `\(rhs)`"))
         }
         if let (lhs, rhs) = LeanExpressionParser.splitTopLevel(active.target, by: "↔") {
             let g1 = ProofGoal(caseTag: "case mp", hypotheses: active.hypotheses, target: "\(lhs) → \(rhs)")
             let g2 = ProofGoal(caseTag: "case mpr", hypotheses: active.hypotheses, target: "\(rhs) → \(lhs)")
-            return StepOutcome(goals: [g1, g2] + remaining, summary: "将双向等价拆分为正向 (mp) 与反向 (mpr) 两个子目标")
+            return StepOutcome(goals: [g1, g2] + remaining, summary: t("Split ↔ into forward (mp) and reverse (mpr) subgoals", "将双向等价拆分为正向 (mp) 与反向 (mpr) 两个子目标"))
         }
         return StepOutcome(
             goals: [active] + remaining,
-            summary: "constructor 不适用",
+            summary: t("constructor not applicable", "constructor 不适用"),
             diagnostic: ProofDiagnostic(
                 lineNumber: lineNumber,
                 severity: .error,
-                message: "当前目标 `\(active.target)` 不是合取 (∧) 或等价 (↔)，无法使用 constructor。",
-                suggestion: "如果是析取 (∨)，请使用 `left` 或 `right`；如果是蕴含 (→)，请用 `intro`。"
+                message: t("Goal `\(active.target)` is neither a conjunction (∧) nor a biconditional (↔).", "当前目标 `\(active.target)` 不是合取 (∧) 或等价 (↔)，无法使用 constructor。"),
+                suggestion: t("Use `left`/`right` for disjunctions (∨), or `intro` for implications (→).", "如果是析取 (∨)，请使用 `left` 或 `right`；如果是蕴含 (→)，请用 `intro`。")
             )
         )
     }
@@ -523,12 +535,12 @@ public final class LeanProofEngine: Sendable {
         guard let (lhs, rhs) = LeanExpressionParser.splitTopLevel(active.target, by: "∨") else {
             return StepOutcome(
                 goals: [active] + remaining,
-                summary: chooseLeft ? "left 不适用" : "right 不适用",
+                summary: t(chooseLeft ? "left not applicable" : "right not applicable", chooseLeft ? "left 不适用" : "right 不适用"),
                 diagnostic: ProofDiagnostic(
                     lineNumber: lineNumber,
                     severity: .error,
-                    message: "当前目标 `\(active.target)` 不是逻辑或 (∨) 命题。",
-                    suggestion: "left / right 仅用于证明形如 `A ∨ B` 的目标。"
+                    message: t("Current goal `\(active.target)` is not a disjunction (∨).", "当前目标 `\(active.target)` 不是逻辑或 (∨) 命题。"),
+                    suggestion: t("`left` / `right` only apply to goals of the form `A ∨ B`.", "left / right 仅用于证明形如 `A ∨ B` 的目标。")
                 )
             )
         }
@@ -536,7 +548,7 @@ public final class LeanProofEngine: Sendable {
         let updated = ProofGoal(caseTag: active.caseTag, hypotheses: active.hypotheses, target: chosen)
         return StepOutcome(
             goals: [updated] + remaining,
-            summary: "选择证明\(chooseLeft ? "左" : "右")分支：`\(chosen)`"
+            summary: t("Chose \(chooseLeft ? "left" : "right") branch: `\(chosen)`", "选择证明\(chooseLeft ? "左" : "右")分支：`\(chosen)`")
         )
     }
 
@@ -545,12 +557,12 @@ public final class LeanProofEngine: Sendable {
         guard let hypIndex = active.hypotheses.firstIndex(where: { $0.name == hypName }) else {
             return StepOutcome(
                 goals: [active] + remaining,
-                summary: "找不到假设",
+                summary: t("Hypothesis not found", "找不到假设"),
                 diagnostic: ProofDiagnostic(
                     lineNumber: lineNumber,
                     severity: .error,
-                    message: "无法对 `\(hypName)` 执行 cases：上下文中不存在该假设。",
-                    suggestion: "请传入上下文中已有的合取 (∧)、析取 (∨) 或 False 假设名。"
+                    message: t("Cannot run `cases` on `\(hypName)`: hypothesis not found in context.", "无法对 `\(hypName)` 执行 cases：上下文中不存在该假设。"),
+                    suggestion: t("Pass an existing ∧, ∨, ∃, or False hypothesis from context.", "请传入上下文中已有的合取 (∧)、析取 (∨) 或 False 假设名。")
                 )
             )
         }
@@ -559,7 +571,7 @@ public final class LeanProofEngine: Sendable {
         baseHyps.remove(at: hypIndex)
 
         if LeanExpressionParser.canonical(hyp.type) == "False" {
-            return StepOutcome(goals: remaining, summary: "假设 `\(hypName) : False` 导出矛盾，直接关闭目标 ✓")
+            return StepOutcome(goals: remaining, summary: t("Hypothesis `\(hypName) : False` derives a contradiction — goal closed ✓", "假设 `\(hypName) : False` 导出矛盾，直接关闭目标 ✓"))
         }
         if let (lhs, rhs) = LeanExpressionParser.splitTopLevel(hyp.type, by: "∧") {
             let n1 = freshName("h1", in: baseHyps)
@@ -570,7 +582,7 @@ public final class LeanProofEngine: Sendable {
             ]
             return StepOutcome(
                 goals: [ProofGoal(caseTag: active.caseTag, hypotheses: hyps, target: active.target)] + remaining,
-                summary: "拆解合取 `\(hypName)` 得到 `\(n1) : \(lhs)` 与 `\(n2) : \(rhs)`"
+                summary: t("Split `\(hypName)` into `\(n1) : \(lhs)` and `\(n2) : \(rhs)`", "拆解合取 `\(hypName)` 得到 `\(n1) : \(lhs)` 与 `\(n2) : \(rhs)`")
             )
         }
         if let (lhs, rhs) = LeanExpressionParser.splitTopLevel(hyp.type, by: "∨") {
@@ -588,7 +600,7 @@ public final class LeanProofEngine: Sendable {
             )
             return StepOutcome(
                 goals: [g1, g2] + remaining,
-                summary: "按 `\(hypName)` 分情况讨论：产生 case inl (`\(nameL)`) 与 case inr (`\(nameR)`)"
+                summary: t("Case split on `\(hypName)`: case inl (`\(nameL)`) and case inr (`\(nameR)`)", "按 `\(hypName)` 分情况讨论：产生 case inl (`\(nameL)`) 与 case inr (`\(nameR)`)")
             )
         }
         if let exists = LeanExpressionParser.parseExists(hyp.type) {
@@ -600,17 +612,17 @@ public final class LeanProofEngine: Sendable {
             ]
             return StepOutcome(
                 goals: [ProofGoal(caseTag: active.caseTag, hypotheses: hyps, target: active.target)] + remaining,
-                summary: "拆解存在量词 `\(hypName)`，得到见证者 `\(wName)` 与性质 `\(pName)`"
+                summary: t("Unpacked existential `\(hypName)` into witness `\(wName)` and proof `\(pName)`", "拆解存在量词 `\(hypName)`，得到见证者 `\(wName)` 与性质 `\(pName)`")
             )
         }
         return StepOutcome(
             goals: [active] + remaining,
-            summary: "cases 不适用",
+            summary: t("cases not applicable", "cases 不适用"),
             diagnostic: ProofDiagnostic(
                 lineNumber: lineNumber,
                 severity: .error,
-                message: "假设 `\(hypName) : \(hyp.type)` 当前不支持直接拆解。",
-                suggestion: "cases 常用于拆解 `A ∧ B`、`A ∨ B`、`∃ x, P x` 或 `False`。"
+                message: t("Hypothesis `\(hypName) : \(hyp.type)` cannot be destructured directly.", "假设 `\(hypName) : \(hyp.type)` 当前不支持直接拆解。"),
+                suggestion: t("`cases` is used on `A ∧ B`, `A ∨ B`, `∃ x, P x`, or `False`.", "cases 常用于拆解 `A ∧ B`、`A ∨ B`、`∃ x, P x` 或 `False`。")
             )
         )
     }
@@ -627,12 +639,12 @@ public final class LeanProofEngine: Sendable {
         guard let hypIndex = active.hypotheses.firstIndex(where: { $0.name == hypName }) else {
             return StepOutcome(
                 goals: [active] + remaining,
-                summary: "找不到假设",
+                summary: t("Hypothesis not found", "找不到假设"),
                 diagnostic: ProofDiagnostic(
                     lineNumber: lineNumber,
                     severity: .error,
-                    message: "上下文中找不到假设 `\(hypName)`。",
-                    suggestion: "示例：`rcases h with ⟨hp, hq⟩` 或 `rcases h with hp | hq`。"
+                    message: t("Hypothesis `\(hypName)` not found in context.", "上下文中找不到假设 `\(hypName)`。"),
+                    suggestion: t("Example: `rcases h with ⟨hp, hq⟩` or `rcases h with hp | hq`.", "示例：`rcases h with ⟨hp, hq⟩` 或 `rcases h with hp | hq`。")
                 )
             )
         }
@@ -650,7 +662,7 @@ public final class LeanProofEngine: Sendable {
                 ]
                 return StepOutcome(
                     goals: [ProofGoal(caseTag: active.caseTag, hypotheses: hyps, target: active.target)] + remaining,
-                    summary: "rcases 拆解 `\(hypName)` 为 `\(names[0]) : \(lhs)` 与 `\(names[1]) : \(rhs)`"
+                    summary: t("rcases unpacked `\(hypName)` into `\(names[0]) : \(lhs)` and `\(names[1]) : \(rhs)`", "rcases 拆解 `\(hypName)` 为 `\(names[0]) : \(lhs)` 与 `\(names[1]) : \(rhs)`")
                 )
             }
             if names.count == 2, let exists = LeanExpressionParser.parseExists(hyp.type) {
@@ -661,7 +673,7 @@ public final class LeanProofEngine: Sendable {
                 ]
                 return StepOutcome(
                     goals: [ProofGoal(caseTag: active.caseTag, hypotheses: hyps, target: active.target)] + remaining,
-                    summary: "rcases 提取存在见证者 `\(names[0])` 与证明 `\(names[1])`"
+                    summary: t("rcases extracted witness `\(names[0])` and proof `\(names[1])`", "rcases 提取存在见证者 `\(names[0])` 与证明 `\(names[1])`")
                 )
             }
         }
@@ -681,19 +693,19 @@ public final class LeanProofEngine: Sendable {
                 )
                 return StepOutcome(
                     goals: [g1, g2] + remaining,
-                    summary: "rcases 拆分逻辑或为 `\(names[0])` 与 `\(names[1])` 两个分支"
+                    summary: t("rcases split disjunction into `\(names[0])` and `\(names[1])`", "rcases 拆分逻辑或为 `\(names[0])` 与 `\(names[1])` 两个分支")
                 )
             }
         }
 
         return StepOutcome(
             goals: [active] + remaining,
-            summary: "rcases 模式不匹配",
+            summary: t("rcases pattern mismatch", "rcases 模式不匹配"),
             diagnostic: ProofDiagnostic(
                 lineNumber: lineNumber,
                 severity: .error,
-                message: "模式 `\(pattern)` 与假设 `\(hypName) : \(hyp.type)` 不匹配。",
-                suggestion: "合取 (∧) 请用 `⟨hp, hq⟩`，析取 (∨) 请用 `hp | hq`。"
+                message: t("Pattern `\(pattern)` does not match `\(hypName) : \(hyp.type)`.", "模式 `\(pattern)` 与假设 `\(hypName) : \(hyp.type)` 不匹配。"),
+                suggestion: t("Use `⟨hp, hq⟩` for ∧ and `hp | hq` for ∨.", "合取 (∧) 请用 `⟨hp, hq⟩`，析取 (∨) 请用 `hp | hq`。")
             )
         )
     }
@@ -704,12 +716,12 @@ public final class LeanProofEngine: Sendable {
         guard parts.count == 2 else {
             return StepOutcome(
                 goals: [active] + remaining,
-                summary: "obtain 语法提示",
+                summary: t("obtain syntax hint", "obtain 语法提示"),
                 diagnostic: ProofDiagnostic(
                     lineNumber: lineNumber,
                     severity: .error,
-                    message: "obtain 写法示例：`obtain ⟨hp, hq⟩ := h`。",
-                    suggestion: "使用 `:=` 指定要拆解的假设。"
+                    message: t("Example: `obtain ⟨hp, hq⟩ := h`.", "obtain 写法示例：`obtain ⟨hp, hq⟩ := h`。"),
+                    suggestion: t("Use `:=` to specify the hypothesis to destructure.", "使用 `:=` 指定要拆解的假设。")
                 )
             )
         }
@@ -723,24 +735,24 @@ public final class LeanProofEngine: Sendable {
         guard !witness.isEmpty else {
             return StepOutcome(
                 goals: [active] + remaining,
-                summary: "缺少见证者",
+                summary: t("Missing witness", "缺少见证者"),
                 diagnostic: ProofDiagnostic(
                     lineNumber: lineNumber,
                     severity: .error,
-                    message: "请提供一个具体的见证值，例如 `exists 4` 或 `use 4`。",
-                    suggestion: "思考哪个具体数值能使 ∃ 后的命题成立。"
+                    message: t("Provide a concrete witness value, e.g. `exists 4` or `use 4`.", "请提供一个具体的见证值，例如 `exists 4` 或 `use 4`。"),
+                    suggestion: t("Think about which concrete value satisfies the proposition after ∃.", "思考哪个具体数值能使 ∃ 后的命题成立。")
                 )
             )
         }
         guard let exists = LeanExpressionParser.parseExists(active.target) else {
             return StepOutcome(
                 goals: [active] + remaining,
-                summary: "目标不是存在量词",
+                summary: t("Goal is not existential", "目标不是存在量词"),
                 diagnostic: ProofDiagnostic(
                     lineNumber: lineNumber,
                     severity: .error,
-                    message: "当前目标 `\(active.target)` 不是存在命题 (∃)。",
-                    suggestion: "exists / use 仅适用于 `∃ x, P x` 形式的目标。"
+                    message: t("Current goal `\(active.target)` is not an existential (∃).", "当前目标 `\(active.target)` 不是存在命题 (∃)。"),
+                    suggestion: t("`exists` / `use` only apply to goals of the form `∃ x, P x`.", "exists / use 仅适用于 `∃ x, P x` 形式的目标。")
                 )
             )
         }
@@ -748,7 +760,7 @@ public final class LeanProofEngine: Sendable {
         let updated = ProofGoal(caseTag: active.caseTag, hypotheses: active.hypotheses, target: substituted)
         return StepOutcome(
             goals: [updated] + remaining,
-            summary: "填入见证者 `\(witness)`，新目标为 `\(substituted)`"
+            summary: t("Supplied witness `\(witness)` — new goal: `\(substituted)`", "填入见证者 `\(witness)`，新目标为 `\(substituted)`")
         )
     }
 
@@ -757,12 +769,12 @@ public final class LeanProofEngine: Sendable {
         guard trimmed.hasPrefix("[") && trimmed.hasSuffix("]") else {
             return StepOutcome(
                 goals: [active] + remaining,
-                summary: "rw 缺少方括号",
+                summary: t("rw requires brackets", "rw 缺少方括号"),
                 diagnostic: ProofDiagnostic(
                     lineNumber: lineNumber,
                     severity: .error,
-                    message: "Lean 4 中 `rw` 的规则必须放在方括号中，例如 `rw [h1]` 或 `rw [← h2]`。",
-                    suggestion: "尝试写成 `rw [\(trimmed.isEmpty ? "h" : trimmed)]`。"
+                    message: t("In Lean 4, `rw` rules must be in brackets, e.g. `rw [h1]` or `rw [← h2]`.", "Lean 4 中 `rw` 的规则必须放在方括号中，例如 `rw [h1]` 或 `rw [← h2]`。"),
+                    suggestion: t("Try writing `rw [\(trimmed.isEmpty ? "h" : trimmed)]`.", "尝试写成 `rw [\(trimmed.isEmpty ? "h" : trimmed)]`。")
                 )
             )
         }
@@ -772,12 +784,12 @@ public final class LeanProofEngine: Sendable {
         guard !rules.isEmpty else {
             return StepOutcome(
                 goals: [active] + remaining,
-                summary: "rw 规则为空",
+                summary: t("Empty rw rules", "rw 规则为空"),
                 diagnostic: ProofDiagnostic(
                     lineNumber: lineNumber,
                     severity: .error,
-                    message: "方括号内需要至少一个等式假设或引理名称。",
-                    suggestion: "例如 `rw [h1]` 或 `rw [Nat.add_succ]`。"
+                    message: t("Provide at least one equality hypothesis or lemma name inside brackets.", "方括号内需要至少一个等式假设或引理名称。"),
+                    suggestion: t("For example, `rw [h1]` or `rw [Nat.add_succ]`.", "例如 `rw [h1]` 或 `rw [Nat.add_succ]`。")
                 )
             )
         }
@@ -797,14 +809,14 @@ public final class LeanProofEngine: Sendable {
             } else {
                 return StepOutcome(
                     goals: [active] + remaining,
-                    summary: "rw 未匹配",
+                    summary: t("rw found no match", "rw 未匹配"),
                     diagnostic: ProofDiagnostic(
                         lineNumber: lineNumber,
                         severity: .error,
-                        message: "无法在目标 `\(currentTarget)` 中应用重写规则 `\(rule)`。",
+                        message: t("Could not apply rewrite rule `\(rule)` to goal `\(currentTarget)`.", "无法在目标 `\(currentTarget)` 中应用重写规则 `\(rule)`。"),
                         suggestion: isReverse
-                            ? "检查目标中是否包含该等式的右侧表达式。"
-                            : "检查目标中是否包含该等式的左侧；若想反向替换，请使用 `← \(ruleName)`。"
+                            ? t("Check whether the goal contains the right-hand side of that equality.", "检查目标中是否包含该等式的右侧表达式。")
+                            : t("Check whether the goal contains the left-hand side; to rewrite in reverse, use `← \(ruleName)`.", "检查目标中是否包含该等式的左侧；若想反向替换，请使用 `← \(ruleName)`。")
                     )
                 )
             }
@@ -815,14 +827,14 @@ public final class LeanProofEngine: Sendable {
            LeanExpressionParser.isDefinitionallyEqual(lhs, rhs) {
             return StepOutcome(
                 goals: remaining,
-                summary: "按 [\(appliedRules.joined(separator: ", "))] 重写后两边相等，自动闭环 ✓"
+                summary: t("Rewrote with [\(appliedRules.joined(separator: ", "))] — both sides match, closed ✓", "按 [\(appliedRules.joined(separator: ", "))] 重写后两边相等，自动闭环 ✓")
             )
         }
 
         let updated = ProofGoal(caseTag: active.caseTag, hypotheses: active.hypotheses, target: currentTarget)
         return StepOutcome(
             goals: [updated] + remaining,
-            summary: "按 [\(appliedRules.joined(separator: ", "))] 重写目标为 `\(currentTarget)`"
+            summary: t("Rewrote with [\(appliedRules.joined(separator: ", "))] → `\(currentTarget)`", "按 [\(appliedRules.joined(separator: ", "))] 重写目标为 `\(currentTarget)`")
         )
     }
 
@@ -910,12 +922,12 @@ public final class LeanProofEngine: Sendable {
               let hypIndex = active.hypotheses.firstIndex(where: { $0.name == varName }) else {
             return StepOutcome(
                 goals: [active] + remaining,
-                summary: "induction 变量不存在",
+                summary: t("Induction variable not found", "induction 变量不存在"),
                 diagnostic: ProofDiagnostic(
                     lineNumber: lineNumber,
                     severity: .error,
-                    message: "上下文中找不到要归纳的自然数变量 `\(varName)`。",
-                    suggestion: "例如 `induction n` 或 `induction c`。"
+                    message: t("Variable `\(varName)` not found in context for induction.", "上下文中找不到要归纳的自然数变量 `\(varName)`。"),
+                    suggestion: t("For example, `induction n` or `induction c`.", "例如 `induction n` 或 `induction c`。")
                 )
             )
         }
@@ -925,12 +937,12 @@ public final class LeanProofEngine: Sendable {
         guard normalizedType == "ℕ" else {
             return StepOutcome(
                 goals: [active] + remaining,
-                summary: "非自然数变量",
+                summary: t("Not a ℕ variable", "非自然数变量"),
                 diagnostic: ProofDiagnostic(
                     lineNumber: lineNumber,
                     severity: .error,
-                    message: "变量 `\(varName)` 的类型是 `\(hyp.type)`，当前示例仅支持对自然数 ℕ 进行归纳。",
-                    suggestion: "请选择类型为 ℕ 的变量，例如 `n` 或 `c`。"
+                    message: t("Variable `\(varName)` has type `\(hyp.type)`; these exercises support induction on ℕ.", "变量 `\(varName)` 的类型是 `\(hyp.type)`，当前示例仅支持对自然数 ℕ 进行归纳。"),
+                    suggestion: t("Choose a variable of type ℕ, such as `n` or `c`.", "请选择类型为 ℕ 的变量，例如 `n` 或 `c`。")
                 )
             )
         }
@@ -961,7 +973,7 @@ public final class LeanProofEngine: Sendable {
 
         return StepOutcome(
             goals: [zeroGoal, succGoal] + remaining,
-            summary: "对 `\(varName)` 展开数学归纳：生成奠基步 (case zero) 与归纳步 (case succ, 含归纳假设 `\(ihVar)`)"
+            summary: t("Induction on `\(varName)`: created base case (case zero) and inductive step (case succ, with `\(ihVar)`)", "对 `\(varName)` 展开数学归纳：生成奠基步 (case zero) 与归纳步 (case succ, 含归纳假设 `\(ihVar)`)")
         )
     }
 
@@ -971,12 +983,12 @@ public final class LeanProofEngine: Sendable {
               let headerParts = splitOnce(assignParts.0, by: ":") else {
             return StepOutcome(
                 goals: [active] + remaining,
-                summary: "have 语法提示",
+                summary: t("have syntax hint", "have 语法提示"),
                 diagnostic: ProofDiagnostic(
                     lineNumber: lineNumber,
                     severity: .error,
-                    message: "have 的标准写法为：`have 名称 : 命题 := 证明项`。",
-                    suggestion: "例如 `have hq : Q := h1 hp`。"
+                    message: t("Standard syntax: `have name : Prop := proofTerm`.", "have 的标准写法为：`have 名称 : 命题 := 证明项`。"),
+                    suggestion: t("For example, `have hq : Q := h1 hp`.", "例如 `have hq : Q := h1 hp`。")
                 )
             )
         }
@@ -997,12 +1009,12 @@ public final class LeanProofEngine: Sendable {
         guard verified else {
             return StepOutcome(
                 goals: [active] + remaining,
-                summary: "have 验证失败",
+                summary: t("have check failed", "have 验证失败"),
                 diagnostic: ProofDiagnostic(
                     lineNumber: lineNumber,
                     severity: .error,
-                    message: "无法证明中间结论 `\(newName) : \(newType)`，请检查 `:=` 后的证明项 `\(proofTerm)`。",
-                    suggestion: "可以直接写证明项（如 `h1 hp`），或使用 `by rw [h]`。"
+                    message: t("Could not verify intermediate lemma `\(newName) : \(newType)`; check proof term `\(proofTerm)` after `:=`.", "无法证明中间结论 `\(newName) : \(newType)`，请检查 `:=` 后的证明项 `\(proofTerm)`。"),
+                    suggestion: t("Write a proof term directly (like `h1 hp`) or use `by rw [h]`.", "可以直接写证明项（如 `h1 hp`），或使用 `by rw [h]`。")
                 )
             )
         }
@@ -1014,37 +1026,37 @@ public final class LeanProofEngine: Sendable {
         )
         return StepOutcome(
             goals: [updated] + remaining,
-            summary: "推导并新增中间引理 `\(newName) : \(newType)`"
+            summary: t("Derived intermediate lemma `\(newName) : \(newType)`", "推导并新增中间引理 `\(newName) : \(newType)`")
         )
     }
 
     private func handleContradiction(active: ProofGoal, remaining: [ProofGoal], lineNumber: Int) -> StepOutcome {
         // 1. 存在 False 假设
         if active.hypotheses.contains(where: { LeanExpressionParser.canonical($0.type) == "False" }) {
-            return StepOutcome(goals: remaining, summary: "上下文存在 False，由爆炸原理关闭目标 ✓")
+            return StepOutcome(goals: remaining, summary: t("Found False in context — goal closed by explosion ✓", "上下文存在 False，由爆炸原理关闭目标 ✓"))
         }
         // 2. 同时存在 P 和 ¬ P（或 P → False）
         for h1 in active.hypotheses {
             for h2 in active.hypotheses {
                 if let neg = LeanExpressionParser.parseNegation(h2.type),
                    LeanExpressionParser.semanticallyEqual(h1.type, neg) {
-                    return StepOutcome(goals: remaining, summary: "假设 `\(h1.name)` 与 `\(h2.name)` 互相矛盾，目标得证 ✓")
+                    return StepOutcome(goals: remaining, summary: t("`\(h1.name)` contradicts `\(h2.name)` — goal closed ✓", "假设 `\(h1.name)` 与 `\(h2.name)` 互相矛盾，目标得证 ✓"))
                 }
                 if let (a, b) = LeanExpressionParser.splitTopLevel(h2.type, by: "→"),
                    LeanExpressionParser.canonical(b) == "False",
                    LeanExpressionParser.semanticallyEqual(h1.type, a) {
-                    return StepOutcome(goals: remaining, summary: "假设 `\(h1.name)` 与 `\(h2.name)` 导出矛盾 ✓")
+                    return StepOutcome(goals: remaining, summary: t("`\(h1.name)` and `\(h2.name)` derive a contradiction ✓", "假设 `\(h1.name)` 与 `\(h2.name)` 导出矛盾 ✓"))
                 }
             }
         }
         return StepOutcome(
             goals: [active] + remaining,
-            summary: "未找到直接矛盾",
+            summary: t("No contradiction found", "未找到直接矛盾"),
             diagnostic: ProofDiagnostic(
                 lineNumber: lineNumber,
                 severity: .error,
-                message: "上下文中没有发现互为否定的假设或 False。",
-                suggestion: "若目标形如 `P → ¬ ¬ P`，先用 `intro hp hnp` 将假设引入上下文。"
+                message: t("No pair of contradictory hypotheses or False was found in context.", "上下文中没有发现互为否定的假设或 False。"),
+                suggestion: t("For goals like `P → ¬ ¬ P`, run `intro hp hnp` first to bring hypotheses into context.", "若目标形如 `P → ¬ ¬ P`，先用 `intro hp hnp` 将假设引入上下文。")
             )
         )
     }
@@ -1057,7 +1069,7 @@ public final class LeanProofEngine: Sendable {
             let rwOutcome = handleRewrite(args: trimmed, active: active, remaining: remaining, lineNumber: lineNumber)
             if rwOutcome.diagnostic?.severity != .error {
                 if rwOutcome.goals.count == remaining.count {
-                    return StepOutcome(goals: remaining, summary: "simp 使用指定引理完成化简并关闭目标 ✓")
+                    return StepOutcome(goals: remaining, summary: t("simp simplified using the given lemmas — goal closed ✓", "simp 使用指定引理完成化简并关闭目标 ✓"))
                 }
                 if let first = rwOutcome.goals.first {
                     workingGoal = first
@@ -1069,20 +1081,20 @@ public final class LeanProofEngine: Sendable {
         if let (lhs, rhs) = LeanExpressionParser.splitTopLevel(workingGoal.target, by: "=") {
             if LeanExpressionParser.isDefinitionallyEqual(lhs, rhs) ||
                LeanExpressionParser.polynomialsEqual(lhs, rhs) {
-                return StepOutcome(goals: remaining, summary: "simp 自动化简关闭等式目标 ✓")
+                return StepOutcome(goals: remaining, summary: t("simp simplified and closed the equality ✓", "simp 自动化简关闭等式目标 ✓"))
             }
             // 用等式假设尝试替换后再检查
             let substituted = substituteEqualities(in: workingGoal.target, hypotheses: workingGoal.hypotheses)
             if let (sl, sr) = LeanExpressionParser.splitTopLevel(substituted, by: "="),
                LeanExpressionParser.isDefinitionallyEqual(sl, sr) || LeanExpressionParser.polynomialsEqual(sl, sr) {
-                return StepOutcome(goals: remaining, summary: "simp 结合上下文引理化简关闭目标 ✓")
+                return StepOutcome(goals: remaining, summary: t("simp closed the goal using context lemmas ✓", "simp 结合上下文引理化简关闭目标 ✓"))
             }
         }
         if LeanExpressionParser.canonical(workingGoal.target) == "True" {
-            return StepOutcome(goals: remaining, summary: "simp 关闭恒真命题 True ✓")
+            return StepOutcome(goals: remaining, summary: t("simp closed True ✓", "simp 关闭恒真命题 True ✓"))
         }
         if workingGoal.hypotheses.contains(where: { LeanExpressionParser.semanticallyEqual($0.type, workingGoal.target) }) {
-            return StepOutcome(goals: remaining, summary: "simp 从上下文直接闭合目标 ✓")
+            return StepOutcome(goals: remaining, summary: t("simp closed the goal from context ✓", "simp 从上下文直接闭合目标 ✓"))
         }
 
         // 即使不能直接闭环，若化简了 `0 + x` 或 `x + 0` 也返回化简后的新目标
@@ -1096,20 +1108,20 @@ public final class LeanProofEngine: Sendable {
         if simplified != workingGoal.target {
             if let (lhs, rhs) = LeanExpressionParser.splitTopLevel(simplified, by: "="),
                LeanExpressionParser.isDefinitionallyEqual(lhs, rhs) {
-                return StepOutcome(goals: remaining, summary: "simp 化简后两边相等 ✓")
+                return StepOutcome(goals: remaining, summary: t("Both sides match after simp ✓", "simp 化简后两边相等 ✓"))
             }
             let next = ProofGoal(caseTag: workingGoal.caseTag, hypotheses: workingGoal.hypotheses, target: simplified)
-            return StepOutcome(goals: [next] + remaining, summary: "simp 将目标化简为 `\(simplified)`")
+            return StepOutcome(goals: [next] + remaining, summary: t("simp simplified goal to `\(simplified)`", "simp 将目标化简为 `\(simplified)`"))
         }
 
         return StepOutcome(
             goals: [active] + remaining,
-            summary: "simp 未能继续化简",
+            summary: t("simp made no progress", "simp 未能继续化简"),
             diagnostic: ProofDiagnostic(
                 lineNumber: lineNumber,
                 severity: .error,
-                message: "simp 无法进一步化简 `\(active.target)`。",
-                suggestion: "试试 `simp [h]` 把上下文中的等式传给 simp，或使用 `ring` / `omega`。"
+                message: t("simp could not simplify `\(active.target)` further.", "simp 无法进一步化简 `\(active.target)`。"),
+                suggestion: t("Try `simp [h]` to pass a local equality, or use `ring` / `omega`.", "试试 `simp [h]` 把上下文中的等式传给 simp，或使用 `ring` / `omega`。")
             )
         )
     }
@@ -1118,26 +1130,26 @@ public final class LeanProofEngine: Sendable {
         guard let (lhs, rhs) = LeanExpressionParser.splitTopLevel(active.target, by: "=") else {
             return StepOutcome(
                 goals: [active] + remaining,
-                summary: "ring 仅适用于等式",
+                summary: t("ring only applies to equalities", "ring 仅适用于等式"),
                 diagnostic: ProofDiagnostic(
                     lineNumber: lineNumber,
                     severity: .error,
-                    message: "当前目标 `\(active.target)` 不是代数等式，ring 无法处理。",
-                    suggestion: "ring 专用于交换环/半环上的多项式恒等式（如加减乘法分配律、交换律、结合律）。"
+                    message: t("Current goal `\(active.target)` is not an algebraic equality for `ring`.", "当前目标 `\(active.target)` 不是代数等式，ring 无法处理。"),
+                    suggestion: t("`ring` proves polynomial identities over commutative rings/semirings.", "ring 专用于交换环/半环上的多项式恒等式（如加减乘法分配律、交换律、结合律）。")
                 )
             )
         }
         if LeanExpressionParser.polynomialsEqual(lhs, rhs) {
-            return StepOutcome(goals: remaining, summary: "ring 展开并验证多项式两边恒等 ✓")
+            return StepOutcome(goals: remaining, summary: t("ring verified both polynomials are identical ✓", "ring 展开并验证多项式两边恒等 ✓"))
         }
         return StepOutcome(
             goals: [active] + remaining,
-            summary: "ring 验证未通过",
+            summary: t("ring verification failed", "ring 验证未通过"),
             diagnostic: ProofDiagnostic(
                 lineNumber: lineNumber,
                 severity: .error,
-                message: "仅靠代数环公理无法证明 `\(lhs) = \(rhs)`（注意：ring 不会自动使用上下文中的假设）。",
-                suggestion: "如果上下文中有等式假设（如 `h : a = b + 1`），请先执行 `rw [h]` 再调用 `ring`！"
+                message: t("Ring axioms alone cannot prove `\(lhs) = \(rhs)` (note: `ring` does not use local hypotheses).", "仅靠代数环公理无法证明 `\(lhs) = \(rhs)`（注意：ring 不会自动使用上下文中的假设）。"),
+                suggestion: t("If context has an equality (like `h : a = b + 1`), run `rw [h]` before `ring`!", "如果上下文中有等式假设（如 `h : a = b + 1`），请先执行 `rw [h]` 再调用 `ring`！")
             )
         )
     }
@@ -1146,16 +1158,16 @@ public final class LeanProofEngine: Sendable {
         let substituted = substituteEqualities(in: active.target, hypotheses: active.hypotheses)
         if let (lhs, rhs) = LeanExpressionParser.splitTopLevel(substituted, by: "="),
            LeanExpressionParser.polynomialsEqual(lhs, rhs) {
-            return StepOutcome(goals: remaining, summary: "omega 结合线性假设验证算术等式成立 ✓")
+            return StepOutcome(goals: remaining, summary: t("omega verified linear arithmetic equality ✓", "omega 结合线性假设验证算术等式成立 ✓"))
         }
         return StepOutcome(
             goals: [active] + remaining,
-            summary: "omega 验证失败",
+            summary: t("omega failed", "omega 验证失败"),
             diagnostic: ProofDiagnostic(
                 lineNumber: lineNumber,
                 severity: .error,
-                message: "omega 无法自动判定 `\(active.target)`。",
-                suggestion: "omega 擅长自然数/整数线性算术；若含二次项（如 a * b），请改用 `ring`。"
+                message: t("omega could not decide `\(active.target)`.", "omega 无法自动判定 `\(active.target)`。"),
+                suggestion: t("`omega` handles linear arithmetic over ℕ/ℤ; for quadratic terms (like a * b), use `ring`.", "omega 擅长自然数/整数线性算术；若含二次项（如 a * b），请改用 `ring`。")
             )
         )
     }

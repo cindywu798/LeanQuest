@@ -39,6 +39,15 @@ public enum Difficulty: String, Codable, CaseIterable, Sendable {
     case elementary = "基础"
     case intermediate = "进阶"
     case advanced = "实战"
+
+    public func localizedTitle(_ lang: AppLanguage) -> String {
+        switch self {
+        case .beginner: return lang.t("Beginner", "入门")
+        case .elementary: return lang.t("Foundations", "基础")
+        case .intermediate: return lang.t("Intermediate", "进阶")
+        case .advanced: return lang.t("Applied", "实战")
+        }
+    }
 }
 
 /// 单个闯关课程
@@ -270,16 +279,22 @@ public struct TacticChip: Identifiable, Hashable, Codable, Sendable {
 public struct LeanSymbol: Identifiable, Hashable, Sendable {
     public let id: String
     public let symbol: String
-    public let shortcut: String   // Lean 4 VS Code 反斜杠输入法，例如 \to
-    public let name: String
+    public let shortcut: String   // Lean 4 backslash input shortcut, e.g. \to
+    public let name: String       // English name
+    public let nameZh: String     // Simplified Chinese name
     public let category: SymbolCategory
 
-    public init(symbol: String, shortcut: String, name: String, category: SymbolCategory) {
+    public init(symbol: String, shortcut: String, name: String, nameZh: String? = nil, category: SymbolCategory) {
         self.id = "\(category.rawValue)-\(symbol)"
         self.symbol = symbol
         self.shortcut = shortcut
         self.name = name
+        self.nameZh = nameZh ?? name
         self.category = category
+    }
+
+    public func localizedName(_ lang: AppLanguage) -> String {
+        lang.t(name, nameZh)
     }
 }
 
@@ -290,46 +305,55 @@ public enum SymbolCategory: String, CaseIterable, Identifiable, Sendable {
     case types = "类型与数"
 
     public var id: String { rawValue }
+
+    public func localizedTitle(_ lang: AppLanguage) -> String {
+        switch self {
+        case .logic: return lang.t("Logic", "逻辑")
+        case .proof: return lang.t("Proof", "证明")
+        case .quantifiers: return lang.t("Quantifiers", "量词与集合")
+        case .types: return lang.t("Types & Nums", "类型与数")
+        }
+    }
 }
 
 public enum LeanSymbolCatalog {
     public static let all: [LeanSymbol] = [
-        // 逻辑
-        LeanSymbol(symbol: "→", shortcut: "\\to", name: "蕴含 / 函数箭头", category: .logic),
-        LeanSymbol(symbol: "↔", shortcut: "\\iff", name: "当且仅当", category: .logic),
-        LeanSymbol(symbol: "∧", shortcut: "\\and", name: "逻辑与", category: .logic),
-        LeanSymbol(symbol: "∨", shortcut: "\\or", name: "逻辑或", category: .logic),
-        LeanSymbol(symbol: "¬", shortcut: "\\not", name: "逻辑非", category: .logic),
-        LeanSymbol(symbol: "≠", shortcut: "\\ne", name: "不等于", category: .logic),
-        LeanSymbol(symbol: "≤", shortcut: "\\le", name: "小于等于", category: .logic),
-        LeanSymbol(symbol: "≥", shortcut: "\\ge", name: "大于等于", category: .logic),
+        // Logic
+        LeanSymbol(symbol: "→", shortcut: "\\to", name: "Implies / Function Arrow", nameZh: "蕴含 / 函数箭头", category: .logic),
+        LeanSymbol(symbol: "↔", shortcut: "\\iff", name: "If and Only If", nameZh: "当且仅当", category: .logic),
+        LeanSymbol(symbol: "∧", shortcut: "\\and", name: "Logical And", nameZh: "逻辑与", category: .logic),
+        LeanSymbol(symbol: "∨", shortcut: "\\or", name: "Logical Or", nameZh: "逻辑或", category: .logic),
+        LeanSymbol(symbol: "¬", shortcut: "\\not", name: "Logical Not", nameZh: "逻辑非", category: .logic),
+        LeanSymbol(symbol: "≠", shortcut: "\\ne", name: "Not Equal", nameZh: "不等于", category: .logic),
+        LeanSymbol(symbol: "≤", shortcut: "\\le", name: "Less Than or Equal", nameZh: "小于等于", category: .logic),
+        LeanSymbol(symbol: "≥", shortcut: "\\ge", name: "Greater Than or Equal", nameZh: "大于等于", category: .logic),
 
-        // 证明
-        LeanSymbol(symbol: "←", shortcut: "\\l", name: "反向重写", category: .proof),
-        LeanSymbol(symbol: "⊢", shortcut: "\\vdash", name: "待证目标", category: .proof),
-        LeanSymbol(symbol: ":=", shortcut: ":=", name: "定义赋值", category: .proof),
-        LeanSymbol(symbol: "⟨", shortcut: "\\<", name: "左尖括号", category: .proof),
-        LeanSymbol(symbol: "⟩", shortcut: "\\>", name: "右尖括号", category: .proof),
-        LeanSymbol(symbol: "⟨, ⟩", shortcut: "\\<\\>", name: "匿名构造子", category: .proof),
-        LeanSymbol(symbol: "·", shortcut: "\\.", name: "聚焦子目标", category: .proof),
-        LeanSymbol(symbol: "=>", shortcut: "=>", name: "分支匹配", category: .proof),
+        // Proof
+        LeanSymbol(symbol: "←", shortcut: "\\l", name: "Reverse Rewrite", nameZh: "反向重写", category: .proof),
+        LeanSymbol(symbol: "⊢", shortcut: "\\vdash", name: "Turnstile / Goal", nameZh: "待证目标", category: .proof),
+        LeanSymbol(symbol: ":=", shortcut: ":=", name: "Definition", nameZh: "定义赋值", category: .proof),
+        LeanSymbol(symbol: "⟨", shortcut: "\\<", name: "Left Angle Bracket", nameZh: "左尖括号", category: .proof),
+        LeanSymbol(symbol: "⟩", shortcut: "\\>", name: "Right Angle Bracket", nameZh: "右尖括号", category: .proof),
+        LeanSymbol(symbol: "⟨, ⟩", shortcut: "\\<\\>", name: "Anonymous Constructor", nameZh: "匿名构造子", category: .proof),
+        LeanSymbol(symbol: "·", shortcut: "\\.", name: "Focus Subgoal", nameZh: "聚焦子目标", category: .proof),
+        LeanSymbol(symbol: "=>", shortcut: "=>", name: "Match / Lambda Arrow", nameZh: "分支匹配", category: .proof),
 
-        // 量词与集合
-        LeanSymbol(symbol: "∀", shortcut: "\\forall", name: "全称量词", category: .quantifiers),
-        LeanSymbol(symbol: "∃", shortcut: "\\exists", name: "存在量词", category: .quantifiers),
-        LeanSymbol(symbol: "∈", shortcut: "\\in", name: "属于", category: .quantifiers),
-        LeanSymbol(symbol: "⊆", shortcut: "\\sub", name: "子集", category: .quantifiers),
-        LeanSymbol(symbol: "∪", shortcut: "\\cup", name: "并集", category: .quantifiers),
-        LeanSymbol(symbol: "∩", shortcut: "\\cap", name: "交集", category: .quantifiers),
+        // Quantifiers & Sets
+        LeanSymbol(symbol: "∀", shortcut: "\\forall", name: "For All", nameZh: "全称量词", category: .quantifiers),
+        LeanSymbol(symbol: "∃", shortcut: "\\exists", name: "There Exists", nameZh: "存在量词", category: .quantifiers),
+        LeanSymbol(symbol: "∈", shortcut: "\\in", name: "Element Of", nameZh: "属于", category: .quantifiers),
+        LeanSymbol(symbol: "⊆", shortcut: "\\sub", name: "Subset", nameZh: "子集", category: .quantifiers),
+        LeanSymbol(symbol: "∪", shortcut: "\\cup", name: "Union", nameZh: "并集", category: .quantifiers),
+        LeanSymbol(symbol: "∩", shortcut: "\\cap", name: "Intersection", nameZh: "交集", category: .quantifiers),
 
-        // 类型与数
-        LeanSymbol(symbol: "λ", shortcut: "\\fun", name: "匿名函数", category: .types),
-        LeanSymbol(symbol: "ℕ", shortcut: "\\N", name: "自然数", category: .types),
-        LeanSymbol(symbol: "ℤ", shortcut: "\\Z", name: "整数", category: .types),
-        LeanSymbol(symbol: "ℝ", shortcut: "\\R", name: "实数", category: .types),
-        LeanSymbol(symbol: "α", shortcut: "\\a", name: "类型变量 α", category: .types),
-        LeanSymbol(symbol: "β", shortcut: "\\b", name: "类型变量 β", category: .types),
-        LeanSymbol(symbol: "×", shortcut: "\\times", name: "积类型", category: .types)
+        // Types & Numbers
+        LeanSymbol(symbol: "λ", shortcut: "\\fun", name: "Lambda", nameZh: "匿名函数", category: .types),
+        LeanSymbol(symbol: "ℕ", shortcut: "\\N", name: "Natural Numbers", nameZh: "自然数", category: .types),
+        LeanSymbol(symbol: "ℤ", shortcut: "\\Z", name: "Integers", nameZh: "整数", category: .types),
+        LeanSymbol(symbol: "ℝ", shortcut: "\\R", name: "Real Numbers", nameZh: "实数", category: .types),
+        LeanSymbol(symbol: "α", shortcut: "\\a", name: "Type Variable α", nameZh: "类型变量 α", category: .types),
+        LeanSymbol(symbol: "β", shortcut: "\\b", name: "Type Variable β", nameZh: "类型变量 β", category: .types),
+        LeanSymbol(symbol: "×", shortcut: "\\times", name: "Product Type", nameZh: "积类型", category: .types)
     ]
 
     public static func symbols(for category: SymbolCategory) -> [LeanSymbol] {

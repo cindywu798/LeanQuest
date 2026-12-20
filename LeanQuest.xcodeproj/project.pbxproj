@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		61005EB81BB31FAB8C64DAA9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 72341D8F8D34CA496125233E /* Assets.xcassets */; };
+		7A1B2C3D4E5F60718293A4B5 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7A1B2C3D4E5F60718293A4B6 /* PrivacyInfo.xcprivacy */; };
 		31CD876FE9968C3A40F886DF /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71623B593BE0CD0C0080066A /* ContentView.swift */; };
 		39CD0FDD898CFF5A5B9A465A /* CurriculumData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 264266744BB7695577D84E99 /* CurriculumData.swift */; };
 		B2C78A2B23DBEFEF1E037E48 /* TacticCatalogData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 071A1B5BF1518A68E2B1F9F4 /* TacticCatalogData.swift */; };
@@ -74,6 +75,7 @@
 		DA0A7A490845EA1F320258BF /* TacticReferenceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TacticReferenceView.swift; sourceTree = "<group>"; };
 		5BB66F6C4BA8376CED5D24F2 /* ProofEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProofEngineTests.swift; sourceTree = "<group>"; };
 		72341D8F8D34CA496125233E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		7A1B2C3D4E5F60718293A4B6 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		1E453B84B2925B6F624A2FD3 /* LeanQuest.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = LeanQuest.entitlements; sourceTree = "<group>"; };
 		6434A576EB062C1E1B058E23 /* LeanQuest.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LeanQuest.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		95F4512863EB62FF62D5BE1B /* LeanQuestTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LeanQuestTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -204,6 +206,7 @@
 				5E7D127D908BFBDB124FF045 /* ViewModels */,
 				086E025D85784BC0AE5AB391 /* Views */,
 				72341D8F8D34CA496125233E /* Assets.xcassets */,
+				7A1B2C3D4E5F60718293A4B6 /* PrivacyInfo.xcprivacy */,
 				71623B593BE0CD0C0080066A /* ContentView.swift */,
 				1E453B84B2925B6F624A2FD3 /* LeanQuest.entitlements */,
 				86C89C787737A222FD178C28 /* LeanQuestApp.swift */,
@@ -304,11 +307,11 @@
 			};
 			buildConfigurationList = 919F8C26C5A9899319748E88 /* Build configuration list for PBXProject "LeanQuest" */;
 			compatibilityVersion = "Xcode 14.0";
-			developmentRegion = "zh-Hans";
+			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
-				"zh-Hans",
 				en,
+				"zh-Hans",
 				Base,
 			);
 			mainGroup = EB7DF3CF1FCC2435BF2DC3EA;
@@ -328,6 +331,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				61005EB81BB31FAB8C64DAA9 /* Assets.xcassets in Resources */,
+				7A1B2C3D4E5F60718293A4B5 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -481,7 +485,7 @@
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
 		};
@@ -524,7 +528,7 @@
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
 		};
@@ -543,7 +547,7 @@
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LeanQuest.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LeanQuest";
 			};
 			name = Debug;
@@ -563,7 +567,7 @@
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LeanQuest.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LeanQuest";
 			};
 			name = Release;

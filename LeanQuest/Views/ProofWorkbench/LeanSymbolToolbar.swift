@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// 苹果移动端专属 Lean 4 数学符号快捷键盘栏
-/// 按类别分组（逻辑 / 证明 / 量词与集合 / 类型与数），点击一键插入并附带 VS Code 反斜杠记忆提示
+/// Custom mobile Lean 4 math symbol toolbar with backslash shortcut hints
 public struct LeanSymbolToolbar: View {
     public let onInsert: (String) -> Void
 
+    @Environment(AppStore.self) private var store
     @State private var selectedCategory: SymbolCategory = .logic
 
     public init(onInsert: @escaping (String) -> Void) {
@@ -12,9 +12,11 @@ public struct LeanSymbolToolbar: View {
     }
 
     public var body: some View {
+        let lang = store.language
+
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Label("Lean 4 符号栏", systemImage: "keyboard")
+                Label(lang.t("Lean 4 Symbols", "Lean 4 符号栏"), systemImage: "keyboard")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
 
@@ -28,7 +30,7 @@ public struct LeanSymbolToolbar: View {
                                 PlatformHaptics.tap()
                                 selectedCategory = category
                             } label: {
-                                Text(category.rawValue)
+                                Text(category.localizedTitle(lang))
                                     .font(.caption2.weight(.semibold))
                                     .padding(.horizontal, 10)
                                     .padding(.vertical, 5)
@@ -68,7 +70,7 @@ public struct LeanSymbolToolbar: View {
                             )
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("\(item.name) \(item.symbol)")
+                        .accessibilityLabel("\(item.localizedName(lang)) \(item.symbol)")
                     }
                 }
                 .padding(.vertical, 1)

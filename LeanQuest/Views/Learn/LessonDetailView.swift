@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 单个关卡的沉浸式学习页（微课概念卡片 + 互动测验 / 代码补全 / 证明工作台）
+/// Immersive single-lesson view (Concept cards + Quiz / Code Completion / Proof Workbench)
 public struct LessonDetailView: View {
     public let lesson: Lesson
     public let onNavigateToLesson: (Lesson) -> Void
@@ -16,24 +16,27 @@ public struct LessonDetailView: View {
     }
 
     public var body: some View {
+        let lang = store.language
+        let activeLesson = CurriculumData.lesson(byId: lesson.id, language: lang) ?? lesson
+
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                // 概念讲解 / 互动实战 切换分段器
-                if !lesson.concepts.isEmpty {
-                    Picker("学习阶段", selection: $session.activePhase) {
+                // Concepts vs Practice segmented switcher
+                if !activeLesson.concepts.isEmpty {
+                    Picker(lang.t("Stage", "学习阶段"), selection: $session.activePhase) {
                         ForEach(LessonSessionViewModel.LessonPhase.allCases, id: \.self) { phase in
-                            Text(phase.rawValue).tag(phase)
+                            Text(phase.localizedTitle(lang)).tag(phase)
                         }
                     }
                     .pickerStyle(.segmented)
                 }
 
-                // 通关庆祝横幅
+                // Completion banner
                 if session.showCompletionBanner {
-                    let next = CurriculumData.nextLesson(after: lesson.id)
+                    let next = CurriculumData.nextLesson(after: activeLesson.id, language: lang)
                     ConfettiCelebrationView(
-                        title: lesson.title,
-                        xpEarned: lesson.xpReward,
+                        title: activeLesson.title,
+                        xpEarned: activeLesson.xpReward,
                         hasNextLesson: next != nil,
                         onNextLesson: {
                             if let next {
@@ -48,20 +51,24 @@ public struct LessonDetailView: View {
                 }
 
                 if session.activePhase == .concepts {
-                    conceptsSection
+                    conceptsSection(activeLesson, lang: lang)
                 } else {
-                    exerciseSection
+                    exerciseSection(activeLesson, lang: lang)
                 }
             }
             .padding()
         }
         .background(Color.surfaceBackground)
-        .navigationTitle("\(lesson.code) \(lesson.title)")
+        .navigationTitle("\(activeLesson.code) \(activeLesson.title)")
         .inlineTitleDisplayModeIfiOS()
         .onAppear {
+            session.language = store.language
             if let saved = store.savedDraft(for: lesson.id), !saved.isEmpty, session.script.isEmpty {
                 session.updateScript(saved)
             }
+        }
+        .onChange(of: store.language) { _, newLang in
+            session.language = newLang
         }
         .onChange(of: session.script) { _, newScript in
             store.saveDraft(lessonId: lesson.id, script: newScript)
@@ -69,20 +76,20 @@ public struct LessonDetailView: View {
         .onChange(of: session.showCompletionBanner) { _, completed in
             if completed && !session.didRecordCompletionThisSession {
                 session.didRecordCompletionThisSession = true
-                store.markLessonCompleted(lesson, script: session.script.isEmpty ? nil : session.script)
+                store.markLessonCompleted(activeLesson, script: session.script.isEmpty ? nil : session.script)
                 PlatformHaptics.success()
             }
         }
     }
 
-    // MARK: - 概念微课区域
+    // MARK: - Concept Cards
 
-    private var conceptsSection: some View {
+    private func conceptsSection(_ activeLesson: Lesson, lang: AppLanguage) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            ForEach(Array(lesson.concepts.enumerated()), id: \.element.id) { idx, card in
+            ForEach(Array(activeLesson.concepts.enumerated()), id: \.element.id) { idx, card in
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text("要点 \(idx + 1)")
+                        Text(lang.t("Key Idea \(idx + 1)", "要点 \(idx + 1)"))
                             .font(.caption2.weight(.bold))
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
@@ -90,7 +97,7 @@ public struct LessonDetailView: View {
                             .foregroundStyle(Color.accentColor)
                             .clipShape(Capsule())
                         Spacer()
-                        Text("约 \(lesson.estimatedMinutes) 分钟")
+                        Text(lang.t("~\(activeLesson.estimatedMinutes) min", "约 \(activeLesson.estimatedMinutes) 分钟"))
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
@@ -137,7 +144,7 @@ public struct LessonDetailView: View {
                 }
             } label: {
                 HStack {
-                    Text("进入互动实战")
+                    Text(lang.t("Start Practice", "进入互动实战"))
                         .font(.headline)
                     Spacer()
                     Image(systemName: "arrow.right")
@@ -153,34 +160,39 @@ public struct LessonDetailView: View {
         }
     }
 
-    // MARK: - 互动练习区（测验 / 代码补全 / 证明工作台）
+    // MARK: - Interactive Exercise
 
     @ViewBuilder
-    private var exerciseSection: some View {
-        switch lesson.exercise {
+    private func exerciseSection(_ activeLesson: Lesson, lang: AppLanguage) -> some View {
+        switch activeLesson.exercise {
         case .quiz(let quiz):
-            quizView(quiz)
+            quizView(quiz, lang: lang)
         case .codeCompletion(let completion):
-            codeCompletionView(completion)
+            codeCompletionView(completion, lang: lang)
         case .proof(let challenge):
             ProofWorkbenchView(
                 session: session,
                 challenge: challenge,
                 onRecordMistake: { code, err in
-                    store.recordMistake(lesson: lesson, attemptedCode: code, errorMessage: err)
+                    store.recordMistake(lesson: activeLesson, attemptedCode: code, errorMessage: err)
                 }
             )
         }
     }
 
-    private func quizView(_ quiz: QuizExercise) -> some View {
+    private func quizView(_ quiz: QuizExercise, lang: AppLanguage) -> some View {
         let question = quiz.questions[min(session.currentQuizIndex, quiz.questions.count - 1)]
 
         return VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("概念测验 \(session.currentQuizIndex + 1) / \(quiz.questions.count)")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.accentColor)
+                Text(
+                    lang.t(
+                        "Concept Check \(session.currentQuizIndex + 1) / \(quiz.questions.count)",
+                        "概念测验 \(session.currentQuizIndex + 1) / \(quiz.questions.count)"
+                    )
+                )
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color.accentColor)
                 Spacer()
                 ProgressView(value: Double(session.currentQuizIndex + 1), total: Double(quiz.questions.count))
                     .frame(width: 90)
@@ -243,9 +255,12 @@ public struct LessonDetailView: View {
             if session.quizSubmitted {
                 let passed = session.selectedQuizOption == question.correctIndex
                 VStack(alignment: .leading, spacing: 6) {
-                    Label(passed ? "回答正确！" : "再看一眼解析：", systemImage: passed ? "checkmark.seal.fill" : "info.circle.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(passed ? .green : .orange)
+                    Label(
+                        passed ? lang.t("Correct!", "回答正确！") : lang.t("Review Explanation:", "再看一眼解析："),
+                        systemImage: passed ? "checkmark.seal.fill" : "info.circle.fill"
+                    )
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(passed ? .green : .orange)
                     Text(question.explanation)
                         .font(.caption)
                         .foregroundStyle(.primary)
@@ -259,10 +274,14 @@ public struct LessonDetailView: View {
                     PlatformHaptics.tap()
                     _ = session.advanceQuiz()
                 } label: {
-                    Text(session.currentQuizIndex + 1 < quiz.questions.count ? "下一题" : "完成本关")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
+                    Text(
+                        session.currentQuizIndex + 1 < quiz.questions.count
+                            ? lang.t("Next Question", "下一题")
+                            : lang.t("Complete Lesson", "完成本关")
+                    )
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
                 }
                 .buttonStyle(.borderedProminent)
             } else {
@@ -270,7 +289,7 @@ public struct LessonDetailView: View {
                     let ok = session.submitQuizAnswer()
                     if ok { PlatformHaptics.success() } else { PlatformHaptics.error() }
                 } label: {
-                    Text("提交答案")
+                    Text(lang.t("Check Answer", "提交答案"))
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
@@ -284,10 +303,10 @@ public struct LessonDetailView: View {
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
-    private func codeCompletionView(_ ex: CodeCompletionExercise) -> some View {
+    private func codeCompletionView(_ ex: CodeCompletionExercise, lang: AppLanguage) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 10) {
-                Label("函数定义补全", systemImage: "curlybraces")
+                Label(lang.t("Function Completion", "函数定义补全"), systemImage: "curlybraces")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Color.accentColor)
 
@@ -318,7 +337,6 @@ public struct LessonDetailView: View {
                 .background(Color.codeSurface)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
-                // 候选拼装块
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(ex.chips, id: \.self) { chip in
@@ -343,7 +361,7 @@ public struct LessonDetailView: View {
                     let ok = session.checkCodeCompletion()
                     if ok { PlatformHaptics.success() } else { PlatformHaptics.error() }
                 } label: {
-                    Label("运行 #eval 验证", systemImage: "play.fill")
+                    Label(lang.t("Run #eval Check", "运行 #eval 验证"), systemImage: "play.fill")
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
