@@ -162,9 +162,9 @@ public struct ProofSandboxView: View {
     }
 
     @MainActor
-    public init() {
+    public init(initialScript: String? = nil) {
         let initial = Self.presets(for: .english)[0]
-        let vm = LessonSessionViewModel(lesson: initial, language: .english)
+        let vm = LessonSessionViewModel(lesson: initial, savedDraft: initialScript, language: .english)
         vm.activePhase = .practice
         _session = State(initialValue: vm)
     }

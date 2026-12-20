@@ -12,6 +12,7 @@ public final class AppStore {
     public var selectedTab: AppTab = .learn
 
     private let storageKey = "com.leanquest.progress.v1"
+    private let disablePersistence: Bool
 
     public enum AppTab: String, CaseIterable, Identifiable {
         case learn = "learn"
@@ -40,9 +41,12 @@ public final class AppStore {
         }
     }
 
-    public init() {
-        if let data = UserDefaults.standard.data(forKey: "com.leanquest.progress.v1"),
-           let decoded = try? JSONDecoder().decode(UserProgressSnapshot.self, from: data) {
+    public init(initialProgress: UserProgressSnapshot? = nil, disablePersistence: Bool = false) {
+        self.disablePersistence = disablePersistence
+        if let initialProgress {
+            self.progress = initialProgress
+        } else if let data = UserDefaults.standard.data(forKey: "com.leanquest.progress.v1"),
+                  let decoded = try? JSONDecoder().decode(UserProgressSnapshot.self, from: data) {
             self.progress = decoded
         } else {
             self.progress = UserProgressSnapshot()
@@ -314,6 +318,7 @@ public final class AppStore {
     }
 
     private func persist() {
+        guard !disablePersistence else { return }
         if let encoded = try? JSONEncoder().encode(progress) {
             UserDefaults.standard.set(encoded, forKey: storageKey)
         }

@@ -1,0 +1,64 @@
+{
+  "scenes": [
+    {
+      "key": "01_map",
+      "badge": "4 Chapters · 16 Lessons",
+      "title_lines": [
+        "Master Lean 4",
+        "Step by Step"
+      ],
+      "subtitle": "From types & logic to induction, 100% offline",
+      "bg_top": "#4F46E5",
+      "bg_bottom": "#312E81",
+      "accent": "#A5B4FC"
+    },
+    {
+      "key": "02_workbench",
+      "badge": "Live Lean Infoview",
+      "title_lines": [
+        "Real-Time Goals",
+        "& Step Time Travel"
+      ],
+      "subtitle": "Watch hypotheses update on every tactic",
+      "bg_top": "#0284C7",
+      "bg_bottom": "#1E3A8A",
+      "accent": "#7DD3FC"
+    },
+    {
+      "key": "03_sandbox",
+      "badge": "Proof Sandbox",
+      "title_lines": [
+        "Test Tactics Live",
+        "With ring & omega"
+      ],
+      "subtitle": "Built-in symbol bar & instant verification",
+      "bg_top": "#7C3AED",
+      "bg_bottom": "#4C1D95",
+      "accent": "#DDD6FE"
+    },
+    {
+      "key": "04_tactics",
+      "badge": "19-Tactic Reference",
+      "title_lines": [
+        "Before & After",
+        "Goal Comparisons"
+      ],
+      "subtitle": "Core & Mathlib guide with bookmarks",
+      "bg_top": "#0D9488",
+      "bg_bottom": "#115E59",
+      "accent": "#99F6E4"
+    },
+    {
+      "key": "05_progress",
+      "badge": "Streaks & Bilingual",
+      "title_lines": [
+        "Track Progress",
+        "in EN & Chinese"
+      ],
+      "subtitle": "Daily XP goals, badges & mistake notes",
+      "bg_top": "#EA580C",
+      "bg_bottom": "#9A3412",
+      "accent": "#FED7AA"
+    }
+  ]
+}

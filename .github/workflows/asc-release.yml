@@ -1,0 +1,87 @@
+name: App Store Connect Draft Preparation
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Operation mode'
+        required: true
+        default: 'apply-and-upload'
+        type: choice
+        options:
+          - apply-and-upload
+          - apply-metadata-only
+          - status-only
+      screenshot_run_id:
+        description: 'Optional GitHub Actions run ID from screenshots.yml to download framed PNGs from'
+        required: false
+        default: ''
+        type: string
+
+jobs:
+  asc-draft:
+    name: Populate App Store Connect Draft
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Stage App Store Connect API Key
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+        run: |
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          KEY_PATH="$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          printf '%s\n' "$ASC_API_KEY_P8" > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+          echo "ASC_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+
+      - name: Apply App Store Connect Metadata Draft
+        if: inputs.mode != 'status-only'
+        env:
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+        run: |
+          python3 scripts/asc_release.py apply-metadata --config AppStore/release.json
+
+      - name: Download Framed Screenshots from Capture Run & Upload to ASC
+        if: inputs.mode == 'apply-and-upload' && inputs.screenshot_run_id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          gh run download "${{ inputs.screenshot_run_id }}" \
+            --repo "${{ github.repository }}" \
+            --name leanquest-iphone-screenshots \
+            --dir "$RUNNER_TEMP/shots"
+          ls -lh "$RUNNER_TEMP/shots/framed_iphone"
+          python3 scripts/asc_release.py upload-screenshots \
+            --bundle-id "com.cindy.LeanQuest" \
+            --version "1.0" \
+            --locale "en-US" \
+            --display-type "APP_IPHONE_67" \
+            --folder "$RUNNER_TEMP/shots/framed_iphone"
+          python3 scripts/asc_release.py upload-screenshots \
+            --bundle-id "com.cindy.LeanQuest" \
+            --version "1.0" \
+            --locale "zh-Hans" \
+            --display-type "APP_IPHONE_67" \
+            --folder "$RUNNER_TEMP/shots/framed_iphone"
+
+      - name: Verify Live App Store Connect Readiness
+        env:
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+        run: |
+          python3 scripts/asc_release.py status --bundle-id "com.cindy.LeanQuest" --version "1.0"
+
+      - name: Clean Up Private Key
+        if: always()
+        run: rm -rf "$HOME/.appstoreconnect"

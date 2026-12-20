@@ -1,0 +1,150 @@
+name: Capture App Store Simulator Screenshots
+
+on:
+  workflow_dispatch:
+
+jobs:
+  capture-iphone:
+    name: Capture & Frame iPhone 6.9" Screenshots
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select latest stable Xcode
+        run: |
+          XCODE_PATH=$(python3 -c '
+          import glob, os, re
+          cands = []
+          for p in set(os.path.realpath(x) for x in glob.glob("/Applications/Xcode*.app")):
+              base = os.path.basename(p)
+              if re.search(r"beta|release[_-]?candidate|[_-]rc", base, re.I):
+                  continue
+              m = re.match(r"^Xcode_(\d+(?:\.\d+)*)\.app$", base)
+              if m:
+                  cands.append((tuple(int(n) for n in m.group(1).split(".")), p))
+          if cands:
+              print(max(cands)[1])
+          elif os.path.exists("/Applications/Xcode.app"):
+              print(os.path.realpath("/Applications/Xcode.app"))
+          ')
+          test -n "$XCODE_PATH" || { echo "No Xcode found"; exit 1; }
+          echo "Using Xcode: $XCODE_PATH"
+          sudo xcode-select -s "$XCODE_PATH/Contents/Developer"
+          xcodebuild -version
+
+      - name: Discover iPhone Pro Max Simulator
+        id: sim
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, re, subprocess, sys
+
+          raw = subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "--json"]).decode()
+          data = json.loads(raw)
+
+          ios_devices = []
+          for runtime, devs in data.get("devices", {}).items():
+              if "iOS" not in runtime:
+                  continue
+              m = re.search(r"iOS-(\d+)-(\d+)", runtime)
+              ver = (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+              for d in devs:
+                  if d.get("isAvailable"):
+                      ios_devices.append((ver, d["name"], d["udid"], runtime))
+
+          patterns = [r"iPhone \d+ Pro Max", r"iPhone .*Pro Max", r"iPhone \d+ Plus", r"iPhone \d+ Pro$", r"iPhone"]
+          chosen = None
+          for pat in patterns:
+              matches = [x for x in ios_devices if re.search(pat, x[1], re.I)]
+              if matches:
+                  matches.sort(key=lambda x: (x[0], x[1]), reverse=True)
+                  chosen = matches[0]
+                  break
+          assert chosen, "No available iPhone simulator found!"
+          print(f"Selected iPhone: {chosen[1]} ({chosen[2]})", file=sys.stderr)
+          print(f"udid={chosen[2]}")
+          print(f"name={chosen[1]}")
+          PY
+
+      - name: Build Debug App for iPhone Simulator
+        run: |
+          xcodebuild build \
+            -project LeanQuest.xcodeproj \
+            -scheme LeanQuest \
+            -configuration Debug \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath "$RUNNER_TEMP/sim_build" \
+            CODE_SIGNING_ALLOWED=NO
+          APP_PATH=$(find "$RUNNER_TEMP/sim_build/Build/Products/Debug-iphonesimulator" -maxdepth 1 -name "*.app" | head -n 1)
+          test -d "$APP_PATH" || { echo "Built .app not found"; exit 1; }
+          echo "APP_PATH=$APP_PATH" >> "$GITHUB_ENV"
+          echo "Built simulator app: $APP_PATH"
+
+      - name: Boot Simulator & Capture 5 Native Screenshots
+        run: |
+          set -euo pipefail
+          UDID="${{ steps.sim.outputs.udid }}"
+          OUTDIR="$RUNNER_TEMP/raw_iphone"
+          mkdir -p "$OUTDIR"
+
+          run_with_timeout() {
+            local secs="$1"; shift
+            perl -e 'alarm shift; exec @ARGV' "$secs" "$@"
+          }
+
+          echo "Booting simulator $UDID (${{ steps.sim.outputs.name }})..."
+          xcrun simctl boot "$UDID" || true
+          run_with_timeout 240 xcrun simctl bootstatus "$UDID" || echo "bootstatus finished/timed out, continuing..."
+          sleep 3
+
+          run_with_timeout 30 xcrun simctl status_bar "$UDID" override \
+            --time "9:41" \
+            --dataNetwork wifi \
+            --wifiMode active \
+            --wifiBars 3 \
+            --cellularMode active \
+            --cellularBars 4 \
+            --batteryState charged \
+            --batteryLevel 100 || true
+
+          echo "Installing $APP_PATH..."
+          run_with_timeout 120 xcrun simctl install "$UDID" "$APP_PATH"
+
+          FIRST=1
+          for SCENE in 01_map 02_workbench 03_sandbox 04_tactics 05_progress; do
+            echo "=== Capturing iPhone -> $SCENE ==="
+            run_with_timeout 30 xcrun simctl terminate "$UDID" com.cindy.LeanQuest || true
+            run_with_timeout 120 xcrun simctl launch "$UDID" com.cindy.LeanQuest -screenshotScreen "$SCENE"
+            if [ "$FIRST" -eq 1 ]; then
+              sleep 6
+              FIRST=0
+            else
+              sleep 3
+            fi
+            run_with_timeout 60 xcrun simctl io "$UDID" screenshot --type=png "$OUTDIR/${SCENE}.png"
+            sips -g pixelWidth -g pixelHeight "$OUTDIR/${SCENE}.png" | tr '\n' ' '
+            echo ""
+          done
+
+          run_with_timeout 30 xcrun simctl terminate "$UDID" com.cindy.LeanQuest || true
+          run_with_timeout 30 xcrun simctl shutdown "$UDID" || true
+
+      - name: Render Framed 1290x2796 Marketing Screenshots (Apple SF Rounded)
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 scripts/frame_screenshots.py \
+            --raw-dir "$RUNNER_TEMP/raw_iphone" \
+            --out-dir "$RUNNER_TEMP/framed_iphone" \
+            --config AppStore/screenshots_config.json \
+            --preset iphone_67
+          ls -lh "$RUNNER_TEMP/framed_iphone"
+
+      - name: Upload Raw & Framed Screenshots Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: leanquest-iphone-screenshots
+          path: |
+            ${{ runner.temp }}/raw_iphone
+            ${{ runner.temp }}/framed_iphone
+          retention-days: 7

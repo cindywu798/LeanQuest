@@ -6,7 +6,11 @@ on:
     paths-ignore:
       - 'README.md'
       - 'docs/**'
+      - 'AppStore/**'
+      - 'scripts/**'
       - '.github/workflows/asc-maintenance.yml'
+      - '.github/workflows/screenshots.yml'
+      - '.github/workflows/asc-release.yml'
   workflow_dispatch:
 
 concurrency:

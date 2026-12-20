@@ -9,10 +9,10 @@ public struct LessonDetailView: View {
     @State private var session: LessonSessionViewModel
 
     @MainActor
-    public init(lesson: Lesson, onNavigateToLesson: @escaping (Lesson) -> Void) {
+    public init(lesson: Lesson, initialScript: String? = nil, onNavigateToLesson: @escaping (Lesson) -> Void) {
         self.lesson = lesson
         self.onNavigateToLesson = onNavigateToLesson
-        _session = State(initialValue: LessonSessionViewModel(lesson: lesson))
+        _session = State(initialValue: LessonSessionViewModel(lesson: lesson, savedDraft: initialScript))
     }
 
     public var body: some View {
