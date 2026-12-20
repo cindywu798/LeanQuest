@@ -15,18 +15,33 @@ env:
 jobs:
   build-and-upload:
     name: Archive, Cloud Sign & Upload to TestFlight
-    runs-on: macos-15
-
+    runs-on: xcode-27
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Select Latest Installed Xcode
+      - name: Select latest stable Xcode
         run: |
-          LATEST_XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
-          echo "Selecting Xcode: $LATEST_XCODE"
-          sudo xcode-select -s "$LATEST_XCODE/Contents/Developer"
+          XCODE_PATH=$(python3 -c '
+          import glob, os, re
+          cands = []
+          for p in set(os.path.realpath(x) for x in glob.glob("/Applications/Xcode*.app")):
+              base = os.path.basename(p)
+              if re.search(r"beta|release[_-]?candidate|[_-]rc", base, re.I):
+                  continue
+              m = re.match(r"^Xcode_(\d+(?:\.\d+)*)\.app$", base)
+              if m:
+                  cands.append((tuple(int(n) for n in m.group(1).split(".")), p))
+          if cands:
+              print(max(cands)[1])
+          elif os.path.exists("/Applications/Xcode.app"):
+              print(os.path.realpath("/Applications/Xcode.app"))
+          ')
+          test -n "$XCODE_PATH" || { echo "No Xcode found"; exit 1; }
+          echo "Using Xcode: $XCODE_PATH"
+          sudo xcode-select -s "$XCODE_PATH/Contents/Developer"
           xcodebuild -version
+          echo "iOS SDK: $(xcrun --sdk iphoneos --show-sdk-version)"
 
       - name: Stage App Store Connect API Key (.p8)
         env:
