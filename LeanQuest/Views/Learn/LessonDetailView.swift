@@ -64,7 +64,8 @@ public struct LessonDetailView: View {
         .onAppear {
             session.language = store.language
             if let saved = store.savedDraft(for: lesson.id), !saved.isEmpty, session.script.isEmpty {
-                session.updateScript(saved)
+                // 仅恢复草稿，不视为一次新的完成，避免每次进入已完成课程都重复发放 XP
+                session.restoreDraft(saved)
             }
         }
         .onChange(of: store.language) { _, newLang in

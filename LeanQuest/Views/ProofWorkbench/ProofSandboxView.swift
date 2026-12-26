@@ -108,15 +108,16 @@ public struct ProofSandboxView: View {
                             target: "0 + n = n"
                         ),
                         suggestedTactics: [
-                            TacticChip(label: "induction n", brief: lang.t("Induct on natural number n", "对自然数 n 归纳")),
-                            TacticChip(label: "rfl", brief: lang.t("Close base case", "关闭奠基步")),
-                            TacticChip(label: "rw [Nat.add_succ]", brief: lang.t("Pull successor + 1 outside", "提取后继 + 1")),
-                            TacticChip(label: "rw [ih]", brief: lang.t("Apply inductive hypothesis", "应用归纳假设"))
+                            TacticChip(label: "induction n with", brief: lang.t("Induct on natural number n", "对自然数 n 归纳")),
+                            TacticChip(label: "| zero => rfl", brief: lang.t("Close base case", "关闭奠基步")),
+                            TacticChip(label: "| succ k ih =>", brief: lang.t("Name the predecessor and the hypothesis", "为前驱与归纳假设命名")),
+                            TacticChip(label: "rw [Nat.add_succ]", insertText: "  rw [Nat.add_succ]", brief: lang.t("Pull successor + 1 outside", "提取后继 + 1")),
+                            TacticChip(label: "rw [ih]", insertText: "  rw [ih]", brief: lang.t("Apply inductive hypothesis", "应用归纳假设"))
                         ],
                         hints: [
-                            lang.t("`induction n` → `rfl` → `rw [Nat.add_succ]` → `rw [ih]`.", "`induction n` → `rfl` → `rw [Nat.add_succ]` → `rw [ih]`。")
+                            lang.t("`induction n with` → `| zero => rfl` → `| succ k ih =>` → `rw [Nat.add_succ]` → `rw [ih]` (without `with`, the hypothesis is the inaccessible `a✝`).", "`induction n with` → `| zero => rfl` → `| succ k ih =>` → `rw [Nat.add_succ]` → `rw [ih]`（不写 `with` 时归纳假设是无法引用的 `a✝`）。")
                         ],
-                        referenceSolution: ["induction n", "rfl", "rw [Nat.add_succ]", "rw [ih]"]
+                        referenceSolution: ["induction n with", "| zero => rfl", "| succ k ih =>", "  rw [Nat.add_succ]", "  rw [ih]"]
                     )
                 )
             ),

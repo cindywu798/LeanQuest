@@ -12,7 +12,8 @@ public final class LessonSessionViewModel {
     public var language: AppLanguage {
         didSet {
             if oldValue != language {
-                evaluateProof()
+                // 切换语言只是重新渲染诊断信息，不应被视为“刚刚完成”
+                evaluateProof(announce: false)
             }
         }
     }
@@ -39,6 +40,9 @@ public final class LessonSessionViewModel {
     public var autoConvertUnicode: Bool = true
     public var showCompletionBanner: Bool = false
     public var didRecordCompletionThisSession: Bool = false
+    /// 上一次推演是否已完成；只有“未完成 → 完成”的跃迁才会弹出庆祝横幅并记录 XP，
+    /// 避免重新打开已完成课程时（恢复草稿）被重复发放 XP。
+    @ObservationIgnored private var wasComplete: Bool = false
 
     public enum LessonPhase: String, CaseIterable {
         case concepts = "concepts"
@@ -64,7 +68,7 @@ public final class LessonSessionViewModel {
                 self.script = challenge.starterScript
             }
         }
-        evaluateProof()
+        evaluateProof(announce: false)
     }
 
     // MARK: - Proof Workbench Actions
@@ -97,14 +101,24 @@ public final class LessonSessionViewModel {
         evaluateProof()
     }
 
-    public func evaluateProof() {
+    /// 恢复已保存的草稿（例如重新进入课程时）。会刷新 Infoview，但不会触发完成横幅 / XP 发放。
+    public func restoreDraft(_ draft: String) {
+        script = draft
+        inspectedLine = nil
+        evaluateProof(announce: false)
+    }
+
+    /// - Parameter announce: 为 `true` 时，若证明由未完成变为完成，则弹出完成横幅（进而记录完成与 XP）。
+    public func evaluateProof(announce: Bool = true) {
         guard let challenge = proofChallenge else { return }
         let result = engine.evaluate(script: script, initialGoal: challenge.initialGoal, language: language)
         evaluation = result
-        if result.isComplete {
-            showCompletionBanner = true
-        } else {
+        let becameComplete = result.isComplete && !wasComplete
+        wasComplete = result.isComplete
+        if !result.isComplete {
             showCompletionBanner = false
+        } else if becameComplete && announce {
+            showCompletionBanner = true
         }
     }
 

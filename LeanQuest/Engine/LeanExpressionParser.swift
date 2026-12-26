@@ -240,7 +240,7 @@ public enum LeanExpressionParser {
     public static func replaceWholeWord(in expr: String, word: String, with replacement: String) -> String {
         guard !word.isEmpty else { return expr }
         let escaped = NSRegularExpression.escapedPattern(for: word)
-        let pattern = "(?<![A-Za-z0-9_'])" + escaped + "(?![A-Za-z0-9_'])"
+        let pattern = "(?<![\\p{L}\\p{N}_'✝])" + escaped + "(?![\\p{L}\\p{N}_'✝])"
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return expr }
         let range = NSRange(expr.startIndex..<expr.endIndex, in: expr)
         let needsParens = replacement.contains(" ") || replacement.contains("+") || replacement.contains("*")
@@ -284,8 +284,9 @@ public enum LeanExpressionParser {
             if canonical(reducedR) == "0" {
                 return stripOuterParens(reducedL)
             }
-            if let lVal = evaluateGroundNat(reducedL), let rVal = evaluateGroundNat(reducedR) {
-                return "\(lVal + rVal)"
+            if let lVal = evaluateGroundNat(reducedL), let rVal = evaluateGroundNat(reducedR),
+               case let (sum, overflow) = lVal.addingReportingOverflow(rVal), !overflow {
+                return "\(sum)"
             }
             let lFmt = needsAddParens(reducedL) ? "(\(reducedL))" : reducedL
             let rFmt = needsAddParens(reducedR) ? "(\(reducedR))" : reducedR
@@ -318,11 +319,14 @@ public enum LeanExpressionParser {
         }
         if let (l, r) = splitTopLevel(s, by: "+", preferLast: true),
            let lv = evaluateGroundNat(l), let rv = evaluateGroundNat(r) {
-            return lv + rv
+            // 溢出时返回 nil（交给后续策略判定失败），而不是触发 Swift 运行时崩溃
+            let (sum, overflow) = lv.addingReportingOverflow(rv)
+            return overflow ? nil : sum
         }
         if let (l, r) = splitTopLevel(s, by: "*", preferLast: true),
            let lv = evaluateGroundNat(l), let rv = evaluateGroundNat(r) {
-            return lv * rv
+            let (product, overflow) = lv.multipliedReportingOverflow(by: rv)
+            return overflow ? nil : product
         }
         return nil
     }
@@ -354,7 +358,8 @@ public enum LeanExpressionParser {
            let base = expandPolynomial(l) {
             var acc: [String: Int] = ["": 1]
             for _ in 0..<exp {
-                acc = multiplyPoly(acc, base)
+                guard let next = multiplyPoly(acc, base) else { return nil }
+                acc = next
             }
             return acc
         }
@@ -376,10 +381,13 @@ public enum LeanExpressionParser {
         return pl == pr
     }
 
-    private static func addPoly(_ a: [String: Int], _ b: [String: Int], sign: Int) -> [String: Int] {
+    /// 系数运算一旦溢出返回 nil，调用方视为“无法规范化”，避免崩溃
+    private static func addPoly(_ a: [String: Int], _ b: [String: Int], sign: Int) -> [String: Int]? {
         var result = a
         for (k, v) in b {
-            let sum = (result[k] ?? 0) + sign * v
+            let (term, termOverflow) = v.multipliedReportingOverflow(by: sign)
+            let (sum, sumOverflow) = (result[k] ?? 0).addingReportingOverflow(term)
+            if termOverflow || sumOverflow { return nil }
             if sum == 0 {
                 result.removeValue(forKey: k)
             } else {
@@ -389,14 +397,16 @@ public enum LeanExpressionParser {
         return result
     }
 
-    private static func multiplyPoly(_ a: [String: Int], _ b: [String: Int]) -> [String: Int] {
+    private static func multiplyPoly(_ a: [String: Int], _ b: [String: Int]) -> [String: Int]? {
         var result: [String: Int] = [:]
         for (ka, va) in a {
             for (kb, vb) in b {
                 let varsA = ka.isEmpty ? [] : ka.split(separator: "*").map(String.init)
                 let varsB = kb.isEmpty ? [] : kb.split(separator: "*").map(String.init)
                 let mergedKey = (varsA + varsB).sorted().joined(separator: "*")
-                let sum = (result[mergedKey] ?? 0) + va * vb
+                let (product, productOverflow) = va.multipliedReportingOverflow(by: vb)
+                let (sum, sumOverflow) = (result[mergedKey] ?? 0).addingReportingOverflow(product)
+                if productOverflow || sumOverflow { return nil }
                 if sum == 0 {
                     result.removeValue(forKey: mergedKey)
                 } else {
@@ -409,6 +419,6 @@ public enum LeanExpressionParser {
 
     public static func isSimpleIdentifier(_ s: String) -> Bool {
         guard let first = s.first, first.isLetter || first == "_" else { return false }
-        return s.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "'" }
+        return s.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "'" || $0 == "✝" }
     }
 }
