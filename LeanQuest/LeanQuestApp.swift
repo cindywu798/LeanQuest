@@ -50,7 +50,7 @@ struct LeanQuestApp: App {
         case "02_workbench":
             if let lesson = CurriculumData.lesson(byId: "l4_2", language: .english) {
                 NavigationStack {
-                    LessonDetailView(lesson: lesson, initialScript: "induction n\nrfl") { _ in }
+                    LessonDetailView(lesson: lesson, initialScript: "induction n with\n| zero => rfl\n| succ k ih =>") { _ in }
                 }
             } else {
                 ContentView()

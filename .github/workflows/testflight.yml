@@ -11,6 +11,7 @@ on:
       - '.github/workflows/asc-maintenance.yml'
       - '.github/workflows/screenshots.yml'
       - '.github/workflows/asc-release.yml'
+      - '.github/workflows/ci.yml'
   workflow_dispatch:
 
 concurrency:

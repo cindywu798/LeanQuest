@@ -33,6 +33,11 @@ let package = Package(
                 "Data",
                 "ViewModels"
             ]
+        ),
+        .testTarget(
+            name: "LeanQuestTests",
+            dependencies: ["LeanQuestCore"],
+            path: "Tests/LeanQuestTests"
         )
     ]
 )

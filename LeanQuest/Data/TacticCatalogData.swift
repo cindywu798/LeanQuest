@@ -176,12 +176,12 @@ public enum TacticCatalogData {
                     "为存在量词 ∃ x, P x 提供具体实例（见证者）"
                 ),
                 detail: lang.t(
-                    "`exists` is built into Lean 4 core, while `use` is Mathlib's enhanced version. Both substitute your witness into `P x` so you can prove the remaining property.",
-                    "`exists` 是 Lean 4 核心内置策略，`use` 是 Mathlib 提供的增强版本。两者都会把存在变量替换为具体值，让你可以直接证明剩余性质。"
+                    "`exists` is built into Lean 4 core, while `use` is Mathlib's enhanced version. Both substitute your witness into `P x` and then automatically try to close the remaining goal (`exists` runs `trivial`, `use` runs `rfl`), so simple goals like `4 + 4 = 8` are finished immediately.",
+                    "`exists` 是 Lean 4 核心内置策略，`use` 是 Mathlib 提供的增强版本。两者都会把存在变量替换为具体值，并自动尝试关闭剩余目标（`exists` 会运行 `trivial`，`use` 会运行 `rfl`），因此 `4 + 4 = 8` 这类简单目标会当场证毕。"
                 ),
                 beforeGoal: "⊢ ∃ n : ℕ, n + n = 8",
-                afterGoal: "⊢ 4 + 4 = 8",
-                exampleCode: "exists 4\nrfl",
+                afterGoal: "No goals (4 + 4 = 8 closed automatically)",
+                exampleCode: "exists 4",
                 relatedTactics: ["rfl", "rcases"]
             ),
             TacticDoc(
@@ -275,12 +275,12 @@ public enum TacticCatalogData {
                     "对归纳类型、合取 (∧)、析取 (∨) 或存在量词假设进行结构拆解"
                 ),
                 detail: lang.t(
-                    "Core Lean 4 case analysis tactic. Splitting `P ∨ Q` creates `case inl` and `case inr`; splitting `False` closes the goal immediately.",
-                    "Lean 4 核心内置的结构分情况讨论策略。对 `P ∨ Q` 会产生 `case inl` 与 `case inr` 两个子目标；对 `False` 则直接关闭目标。"
+                    "Core Lean 4 case analysis tactic. Splitting `P ∨ Q` creates `case inl` and `case inr`; splitting `False` closes the goal immediately. New hypotheses are inaccessible (`h✝`) unless you name them with `cases h with | inl hp => … | inr hq => …`, `case inl hp => …`, or `rename_i`.",
+                    "Lean 4 核心内置的结构分情况讨论策略。对 `P ∨ Q` 会产生 `case inl` 与 `case inr` 两个子目标；对 `False` 则直接关闭目标。新生成的假设是无法引用的匿名名字（`h✝`），需要用 `cases h with | inl hp => … | inr hq => …`、`case inl hp => …` 或 `rename_i` 命名。"
                 ),
                 beforeGoal: "h : P ∨ Q\n⊢ Q ∨ P",
-                afterGoal: "case inl (hp : P) ⊢ Q ∨ P\ncase inr (hq : Q) ⊢ Q ∨ P",
-                exampleCode: "cases h",
+                afterGoal: "case inl (h✝ : P) ⊢ Q ∨ P\ncase inr (h✝ : Q) ⊢ Q ∨ P",
+                exampleCode: "cases h with\n| inl hp => exact Or.inr hp\n| inr hq => exact Or.inl hq",
                 relatedTactics: ["rcases", "induction"]
             ),
             TacticDoc(
@@ -305,7 +305,7 @@ public enum TacticCatalogData {
             TacticDoc(
                 id: "induction",
                 name: "induction",
-                signature: "induction n",
+                signature: "induction n with | zero => … | succ k ih => …",
                 category: .structure,
                 isCoreLean4: true,
                 summary: lang.t(
@@ -313,12 +313,12 @@ public enum TacticCatalogData {
                     "对自然数 ℕ 或任意归纳数据类型展开数学归纳法"
                 ),
                 detail: lang.t(
-                    "Running `induction n` on `n : ℕ` produces the base case `case zero` (`n := 0`) and the inductive step `case succ` with `k : ℕ` and inductive hypothesis `ih` to prove `k + 1`.",
-                    "对自然数 `n : ℕ` 执行 `induction n`，自动生成奠基步 `case zero`（将 `n` 替换为 `0`）和归纳步 `case succ`（新增 `k : ℕ` 及归纳假设 `ih`，证明 `k + 1` 的情形）。"
+                    "Running `induction n with` on `n : ℕ` produces the base case `zero` (`n := 0`) and the inductive step `succ`, where the pattern `| succ k ih =>` names the predecessor `k : ℕ` and the inductive hypothesis `ih`. Plain `induction n` only provides inaccessible names (`n✝`, `a✝`).",
+                    "对自然数 `n : ℕ` 执行 `induction n with`，生成奠基步 `zero`（将 `n` 替换为 `0`）和归纳步 `succ`，模式 `| succ k ih =>` 为前驱 `k : ℕ` 与归纳假设 `ih` 命名。若只写 `induction n`，得到的是无法引用的匿名名字（`n✝`、`a✝`）。"
                 ),
                 beforeGoal: "n : ℕ\n⊢ 0 + n = n",
                 afterGoal: "case zero ⊢ 0 + 0 = 0\ncase succ (ih : 0 + k = k) ⊢ 0 + (k + 1) = k + 1",
-                exampleCode: "induction n\n· rfl\n· rw [Nat.add_succ, ih]",
+                exampleCode: "induction n with\n| zero => rfl\n| succ k ih => rw [Nat.add_succ, ih]",
                 relatedTactics: ["cases", "rw"]
             ),
 

@@ -26,10 +26,13 @@ public final class LeanProofEngine: Sendable {
         var snapshots: [ProofLineSnapshot] = []
         var diagnostics: [ProofDiagnostic] = []
         var usedSorry = false
+        // 聚焦块栈：`·`、`| tag names =>`、`case tag names =>` 各自开启一个按缩进界定的块，
+        // 与 Lean 4 一致，块结束时被聚焦的目标必须已被完全关闭。
+        var focusStack: [FocusFrame] = []
 
         let rawLines = script.components(separatedBy: .newlines)
 
-        for (index, rawLine) in rawLines.enumerated() {
+        lineLoop: for (index, rawLine) in rawLines.enumerated() {
             let lineNumber = index + 1
             let cleaned = stripComment(rawLine).trimmingCharacters(in: .whitespaces)
 
@@ -47,28 +50,135 @@ public final class LeanProofEngine: Sendable {
                 continue
             }
 
-            // 兼容分支标记行（例如 `· rfl` 或 `| zero => rfl` 或 `case zero =>`）
-            let normalizedCommand = preprocessBranchPrefix(cleaned)
-            if normalizedCommand.isEmpty {
-                snapshots.append(
-                    ProofLineSnapshot(
-                        id: lineNumber,
-                        rawLine: rawLine,
-                        tacticName: "case",
-                        goalsAfter: goals,
-                        summary: t("Focus active subgoal", "聚焦当前子目标")
+            // 1. 缩进不大于某个聚焦块起始行的新行意味着该块已结束：被聚焦的目标必须已证毕
+            let indent = leadingIndent(rawLine)
+            while let top = focusStack.last, indent <= top.indent {
+                focusStack.removeLast()
+                if goals.count > top.baseline {
+                    let diag = ProofDiagnostic(
+                        lineNumber: top.lineNumber,
+                        severity: .error,
+                        message: t(
+                            "Unsolved goals: the focused block starting on line \(top.lineNumber) ended, but `\(goals[0].target)` is still open.",
+                            "未解决的目标：从第 \(top.lineNumber) 行开始的聚焦块已经结束，但 `\(goals[0].target)` 仍未证毕。"
+                        ),
+                        suggestion: t(
+                            "Each `·` / `| case =>` block must completely close its goal; indent further tactics so they stay inside the block.",
+                            "每个 `·` / `| case =>` 块都必须完整关闭自己的目标；后续策略需要缩进到块内。"
+                        )
                     )
-                )
-                continue
+                    diagnostics.append(diag)
+                    snapshots.append(
+                        ProofLineSnapshot(
+                            id: lineNumber,
+                            rawLine: rawLine,
+                            tacticName: nil,
+                            goalsAfter: goals,
+                            summary: t("Previous focused block left goals unsolved", "上一个聚焦块留下了未解决的目标"),
+                            diagnostic: diag
+                        )
+                    )
+                    break lineLoop
+                }
             }
 
-            // 若目标已全部完成，但仍有额外 tactic
+            // 2. 识别聚焦前缀（例如 `· rfl`、`| succ k ih =>`、`case inl h =>`）
+            var normalizedCommand = cleaned
+            if let focus = parseFocusPrefix(cleaned) {
+                let floor = focusStack.last?.baseline ?? 0
+                if goals.count <= floor {
+                    let diag = ProofDiagnostic(
+                        lineNumber: lineNumber,
+                        severity: focusStack.isEmpty ? .warning : .error,
+                        message: t("No goals left to focus on.", "没有可以聚焦的剩余目标。"),
+                        suggestion: t("Remove this extra block.", "删除这个多余的块。")
+                    )
+                    diagnostics.append(diag)
+                    snapshots.append(
+                        ProofLineSnapshot(id: lineNumber, rawLine: rawLine, tacticName: "case", goalsAfter: goals, summary: t("No goals", "没有目标"), diagnostic: diag)
+                    )
+                    if diag.severity == .error { break lineLoop }
+                    continue
+                }
+
+                if let tag = focus.tag {
+                    let scope = goals.count - floor
+                    guard let goalIndex = goals.prefix(scope).firstIndex(where: { $0.caseTag == "case \(tag)" }) else {
+                        let available = goals.prefix(scope).compactMap { $0.caseTag?.replacingOccurrences(of: "case ", with: "") }
+                        let diag = ProofDiagnostic(
+                            lineNumber: lineNumber,
+                            severity: .error,
+                            message: t("Case tag `\(tag)` not found.", "找不到名为 `\(tag)` 的分支。"),
+                            suggestion: available.isEmpty
+                                ? t("The open goals have no case tags.", "当前目标没有分支标签。")
+                                : t("Available case tags: \(available.joined(separator: ", ")).", "可用的分支标签：\(available.joined(separator: "、"))。")
+                        )
+                        diagnostics.append(diag)
+                        snapshots.append(
+                            ProofLineSnapshot(id: lineNumber, rawLine: rawLine, tacticName: "case", goalsAfter: goals, summary: t("Case not found", "分支不存在"), diagnostic: diag)
+                        )
+                        break lineLoop
+                    }
+                    var selected = goals.remove(at: goalIndex)
+                    switch renameInaccessible(in: selected, to: focus.names, fromEnd: !focus.isAlternative) {
+                    case .success(let renamed):
+                        selected = renamed
+                    case .failure(let message):
+                        goals.insert(selected, at: goalIndex)
+                        let diag = ProofDiagnostic(
+                            lineNumber: lineNumber,
+                            severity: .error,
+                            message: message,
+                            suggestion: t("Provide at most one name per inaccessible (✝) hypothesis.", "每个不可访问（✝）的假设最多对应一个名字。")
+                        )
+                        diagnostics.append(diag)
+                        snapshots.append(
+                            ProofLineSnapshot(id: lineNumber, rawLine: rawLine, tacticName: "case", goalsAfter: goals, summary: t("Too many names", "名字过多"), diagnostic: diag)
+                        )
+                        break lineLoop
+                    }
+                    goals.insert(selected, at: 0)
+                }
+
+                focusStack.append(FocusFrame(indent: indent, lineNumber: lineNumber, baseline: goals.count - 1))
+                normalizedCommand = focus.rest
+                if normalizedCommand.isEmpty {
+                    snapshots.append(
+                        ProofLineSnapshot(
+                            id: lineNumber,
+                            rawLine: rawLine,
+                            tacticName: "case",
+                            goalsAfter: goals,
+                            summary: t("Focus subgoal", "聚焦子目标")
+                        )
+                    )
+                    continue
+                }
+            }
+
+            // 3. 当前聚焦块内的目标已全部完成，却还有额外的 tactic
+            let floor = focusStack.last?.baseline ?? 0
+            if !focusStack.isEmpty && goals.count <= floor {
+                let diag = ProofDiagnostic(
+                    lineNumber: lineNumber,
+                    severity: .error,
+                    message: t("No goals: the focused goal was already closed, so `\(normalizedCommand)` has nothing to prove.", "没有目标：当前聚焦的目标已经证毕，`\(normalizedCommand)` 无事可做。"),
+                    suggestion: t("Remove this line, or dedent it so it applies to the next goal.", "删除这一行，或减少缩进让它作用于下一个目标。")
+                )
+                diagnostics.append(diag)
+                snapshots.append(
+                    ProofLineSnapshot(id: lineNumber, rawLine: rawLine, tacticName: firstWord(normalizedCommand), goalsAfter: goals, summary: t("No goals", "没有目标"), diagnostic: diag)
+                )
+                break lineLoop
+            }
+
+            // 若目标已全部完成，但仍有额外 tactic：真实 Lean 4 报错 `no goals to be solved`
             if goals.isEmpty {
                 let diag = ProofDiagnostic(
                     lineNumber: lineNumber,
-                    severity: .warning,
-                    message: t("All goals were already solved before this line; extra tactic `\(normalizedCommand)` is unnecessary.", "所有目标在此行之前已经证毕，多余策略 `\(normalizedCommand)` 无需执行。"),
-                    suggestion: t("You can remove the extra tactic line.", "可以删除多余的策略行。")
+                    severity: .error,
+                    message: t("No goals to be solved: all goals were already closed before this line, so `\(normalizedCommand)` fails.", "没有待证目标：所有目标在此行之前已经证毕，`\(normalizedCommand)` 会报错。"),
+                    suggestion: t("Remove the extra tactic line (some tactics such as `exists` already close trivial goals automatically).", "删除多余的策略行（`exists` 等策略会自动关闭平凡目标）。")
                 )
                 diagnostics.append(diag)
                 snapshots.append(
@@ -94,7 +204,7 @@ public final class LeanProofEngine: Sendable {
             var lineSummary = ""
 
             for cmd in subCommands {
-                guard !goals.isEmpty else { break }
+                guard goals.count > floor else { break }
                 let stepOutcome = applyTactic(cmd, to: goals, lineNumber: lineNumber)
                 goals = stepOutcome.goals
                 lineSummary = stepOutcome.summary
@@ -208,6 +318,18 @@ public final class LeanProofEngine: Sendable {
                 return StepOutcome(goals: remaining, summary: t("True holds trivially — goal closed", "True 恒成立，关闭当前目标"))
             }
             return handleRfl(active: active, remaining: remaining, lineNumber: lineNumber)
+        case "rename_i":
+            let names = args.split(separator: " ").map(String.init).filter { !$0.isEmpty }
+            switch renameInaccessible(in: active, to: names, fromEnd: true) {
+            case .success(let renamed):
+                return StepOutcome(goals: [renamed] + remaining, summary: t("Named inaccessible hypotheses: \(names.joined(separator: ", "))", "已为不可访问的假设命名：\(names.joined(separator: "、"))"))
+            case .failure(let message):
+                return StepOutcome(
+                    goals: [active] + remaining,
+                    summary: t("rename_i failed", "rename_i 失败"),
+                    diagnostic: ProofDiagnostic(lineNumber: lineNumber, severity: .error, message: message, suggestion: t("`rename_i` names the most recent inaccessible (✝) hypotheses.", "`rename_i` 为最近的不可访问（✝）假设命名。"))
+                )
+            }
         case "sorry":
             let warn = ProofDiagnostic(
                 lineNumber: lineNumber,
@@ -445,6 +567,13 @@ public final class LeanProofEngine: Sendable {
     private func handleApply(args: String, active: ProofGoal, remaining: [ProofGoal], lineNumber: Int) -> StepOutcome {
         let name = args.trimmingCharacters(in: .whitespaces)
         guard let hyp = active.hypotheses.first(where: { $0.name == name }) else {
+            if let hint = inaccessibleNameHint(for: name, in: active) {
+                return StepOutcome(
+                    goals: [active] + remaining,
+                    summary: t("Unknown identifier", "未知标识符"),
+                    diagnostic: ProofDiagnostic(lineNumber: lineNumber, severity: .error, message: hint.message, suggestion: hint.suggestion)
+                )
+            }
             return StepOutcome(
                 goals: [active] + remaining,
                 summary: t("Hypothesis not found", "找不到假设"),
@@ -573,21 +702,23 @@ public final class LeanProofEngine: Sendable {
         if LeanExpressionParser.canonical(hyp.type) == "False" {
             return StepOutcome(goals: remaining, summary: t("Hypothesis `\(hypName) : False` derives a contradiction — goal closed ✓", "假设 `\(hypName) : False` 导出矛盾，直接关闭目标 ✓"))
         }
+        // 与 Lean 4 一致：不写 `with` 时 cases 引入的名字是不可访问的（带 ✝），
+        // 需要通过 `cases h with | intro a b => …`、`case intro a b =>` 或 `rename_i` 命名。
         if let (lhs, rhs) = LeanExpressionParser.splitTopLevel(hyp.type, by: "∧") {
-            let n1 = freshName("h1", in: baseHyps)
-            let n2 = freshName("h2", in: baseHyps + [Hypothesis(name: n1, type: lhs)])
+            let n1 = freshInaccessible("left", in: baseHyps)
+            let n2 = freshInaccessible("right", in: baseHyps + [Hypothesis(name: n1, type: lhs)])
             let hyps = baseHyps + [
                 Hypothesis(name: n1, type: lhs, isNew: true),
                 Hypothesis(name: n2, type: rhs, isNew: true)
             ]
             return StepOutcome(
-                goals: [ProofGoal(caseTag: active.caseTag, hypotheses: hyps, target: active.target)] + remaining,
-                summary: t("Split `\(hypName)` into `\(n1) : \(lhs)` and `\(n2) : \(rhs)`", "拆解合取 `\(hypName)` 得到 `\(n1) : \(lhs)` 与 `\(n2) : \(rhs)`")
+                goals: [ProofGoal(caseTag: "case intro", hypotheses: hyps, target: active.target)] + remaining,
+                summary: t("Split `\(hypName)` into `\(n1) : \(lhs)` and `\(n2) : \(rhs)` (inaccessible — name them with `case intro hp hq =>` or `rcases`)", "拆解合取 `\(hypName)` 得到 `\(n1) : \(lhs)` 与 `\(n2) : \(rhs)`（不可访问，可用 `case intro hp hq =>` 或 `rcases` 命名）")
             )
         }
         if let (lhs, rhs) = LeanExpressionParser.splitTopLevel(hyp.type, by: "∨") {
-            let nameL = extractCaseVarName(from: args, branch: "inl") ?? freshName("hp", in: baseHyps)
-            let nameR = extractCaseVarName(from: args, branch: "inr") ?? freshName("hq", in: baseHyps)
+            let nameL = extractCaseVarName(from: args, branch: "inl") ?? freshInaccessible("h", in: baseHyps)
+            let nameR = extractCaseVarName(from: args, branch: "inr") ?? freshInaccessible("h", in: baseHyps)
             let g1 = ProofGoal(
                 caseTag: "case inl",
                 hypotheses: baseHyps + [Hypothesis(name: nameL, type: lhs, isNew: true)],
@@ -604,14 +735,16 @@ public final class LeanProofEngine: Sendable {
             )
         }
         if let exists = LeanExpressionParser.parseExists(hyp.type) {
-            let wName = freshName(exists.binder, in: baseHyps)
-            let pName = freshName("hw", in: baseHyps)
+            let wName = freshInaccessible("w", in: baseHyps)
+            let pName = freshInaccessible("h", in: baseHyps + [Hypothesis(name: wName, type: "")])
+            // 见证者是一个全新的变量：必须把量词体中的绑定变量替换成它，否则会与上下文中的同名变量混淆
+            let body = LeanExpressionParser.replaceWholeWord(in: exists.body, word: exists.binder, with: wName)
             let hyps = baseHyps + [
                 Hypothesis(name: wName, type: exists.binderType ?? "ℕ", isNew: true),
-                Hypothesis(name: pName, type: exists.body, isNew: true)
+                Hypothesis(name: pName, type: body, isNew: true)
             ]
             return StepOutcome(
-                goals: [ProofGoal(caseTag: active.caseTag, hypotheses: hyps, target: active.target)] + remaining,
+                goals: [ProofGoal(caseTag: "case intro", hypotheses: hyps, target: active.target)] + remaining,
                 summary: t("Unpacked existential `\(hypName)` into witness `\(wName)` and proof `\(pName)`", "拆解存在量词 `\(hypName)`，得到见证者 `\(wName)` 与性质 `\(pName)`")
             )
         }
@@ -757,6 +890,14 @@ public final class LeanProofEngine: Sendable {
             )
         }
         let substituted = LeanExpressionParser.replaceWholeWord(in: exists.body, word: exists.binder, with: witness)
+        // 与 Lean 4 一致：`exists` 展开为 `refine ⟨w, ?_⟩; try trivial`（Mathlib 的 `use` 也会尝试 rfl / trivial），
+        // 因此代入见证者后若剩余目标可被 trivial 关闭，则直接证毕。
+        if closesByTrivial(substituted, hypotheses: active.hypotheses) {
+            return StepOutcome(
+                goals: remaining,
+                summary: t("Supplied witness `\(witness)`; the remaining goal `\(substituted)` was closed automatically by `trivial` ✓", "填入见证者 `\(witness)`，剩余目标 `\(substituted)` 已由内置的 `trivial` 自动关闭 ✓")
+            )
+        }
         let updated = ProofGoal(caseTag: active.caseTag, hypotheses: active.hypotheses, target: substituted)
         return StepOutcome(
             goals: [updated] + remaining,
@@ -807,6 +948,14 @@ public final class LeanProofEngine: Sendable {
                 currentTarget = rewritten
                 appliedRules.append(rule)
             } else {
+                if !active.hypotheses.contains(where: { $0.name == ruleName }),
+                   let hint = inaccessibleNameHint(for: ruleName, in: active) {
+                    return StepOutcome(
+                        goals: [active] + remaining,
+                        summary: t("Unknown identifier", "未知标识符"),
+                        diagnostic: ProofDiagnostic(lineNumber: lineNumber, severity: .error, message: hint.message, suggestion: hint.suggestion)
+                    )
+                }
                 return StepOutcome(
                     goals: [active] + remaining,
                     summary: t("rw found no match", "rw 未匹配"),
@@ -857,19 +1006,19 @@ public final class LeanProofEngine: Sendable {
         case "Nat.add_zero":
             if !reverse {
                 // X + 0 -> X
-                return rewriteRegex(in: target, pattern: #"(\([^()]+\)|[A-Za-z0-9_']+)\s*\+\s*0(?![0-9])"#, template: "$1")
+                return rewriteRegex(in: target, pattern: #"(\([^()]+\)|[\p{L}\p{N}_'✝]+)\s*\+\s*0(?![0-9])"#, template: "$1")
             }
         case "Nat.zero_add":
             if !reverse {
                 // 0 + X -> X
-                return rewriteRegex(in: target, pattern: #"(?<![0-9])0\s*\+\s*(\([^()]+\)|[A-Za-z0-9_']+)"#, template: "$1")
+                return rewriteRegex(in: target, pattern: #"(?<![0-9])0\s*\+\s*(\([^()]+\)|[\p{L}\p{N}_'✝]+)"#, template: "$1")
             }
         case "Nat.add_succ":
             if !reverse {
                 // A + (B + 1) -> (A + B) + 1（支持 B 本身带括号，如 a + ((b + k) + 1)）
                 return rewriteRegex(
                     in: target,
-                    pattern: #"(\([^()]+\)|[A-Za-z0-9_']+)\s*\+\s*\((\([^()]+\)|[^()]+)\s*\+\s*1\)"#,
+                    pattern: #"(\([^()]+\)|[\p{L}\p{N}_'✝]+)\s*\+\s*\((\([^()]+\)|[^()]+)\s*\+\s*1\)"#,
                     template: "($1 + $2) + 1"
                 )
             } else {
@@ -885,7 +1034,7 @@ public final class LeanProofEngine: Sendable {
                 // (A + 1) + B -> (A + B) + 1
                 return rewriteRegex(
                     in: target,
-                    pattern: #"\((\([^()]+\)|[^()]+)\s*\+\s*1\)\s*\+\s*(\([^()]+\)|[A-Za-z0-9_']+)"#,
+                    pattern: #"\((\([^()]+\)|[^()]+)\s*\+\s*1\)\s*\+\s*(\([^()]+\)|[\p{L}\p{N}_'✝]+)"#,
                     template: "($1 + $2) + 1"
                 )
             }
@@ -898,17 +1047,17 @@ public final class LeanProofEngine: Sendable {
             if !reverse {
                 return rewriteRegex(
                     in: target,
-                    pattern: #"\(([^()]+)\s*\+\s*([^()]+)\)\s*\+\s*([A-Za-z0-9_']+)"#,
+                    pattern: #"\(([^()]+)\s*\+\s*([^()]+)\)\s*\+\s*([\p{L}\p{N}_'✝]+)"#,
                     template: "$1 + ($2 + $3)"
                 )
             }
         case "Nat.mul_zero":
             if !reverse {
-                return rewriteRegex(in: target, pattern: #"(\([^()]+\)|[A-Za-z0-9_']+)\s*\*\s*0(?![0-9])"#, template: "0")
+                return rewriteRegex(in: target, pattern: #"(\([^()]+\)|[\p{L}\p{N}_'✝]+)\s*\*\s*0(?![0-9])"#, template: "0")
             }
         case "Nat.mul_one":
             if !reverse {
-                return rewriteRegex(in: target, pattern: #"(\([^()]+\)|[A-Za-z0-9_']+)\s*\*\s*1(?![0-9])"#, template: "$1")
+                return rewriteRegex(in: target, pattern: #"(\([^()]+\)|[\p{L}\p{N}_'✝]+)\s*\*\s*1(?![0-9])"#, template: "$1")
             }
         default:
             break
@@ -1277,7 +1426,7 @@ public final class LeanProofEngine: Sendable {
         // 若模式是简单标识符，与真实 Lean 4 的 rw 一致，按完整单词边界替换目标中的全部出现
         if LeanExpressionParser.isSimpleIdentifier(normPattern) {
             let escaped = NSRegularExpression.escapedPattern(for: normPattern)
-            let regexPattern = "(?<![A-Za-z0-9_'])" + escaped + "(?![A-Za-z0-9_'])"
+            let regexPattern = "(?<![\\p{L}\\p{N}_'✝])" + escaped + "(?![\\p{L}\\p{N}_'✝])"
             if let regex = try? NSRegularExpression(pattern: regexPattern) {
                 let nsRange = NSRange(normTarget.startIndex..<normTarget.endIndex, in: normTarget)
                 if regex.firstMatch(in: normTarget, range: nsRange) != nil {
@@ -1351,16 +1500,131 @@ public final class LeanProofEngine: Sendable {
         return line
     }
 
-    private func preprocessBranchPrefix(_ line: String) -> String {
-        var s = line
-        if s.hasPrefix("·") {
-            s = String(s.dropFirst()).trimmingCharacters(in: .whitespaces)
-        } else if s.hasPrefix("case "), let arrowRange = s.range(of: "=>") {
-            s = String(s[arrowRange.upperBound...]).trimmingCharacters(in: .whitespaces)
-        } else if s.hasPrefix("| "), let arrowRange = s.range(of: "=>") {
-            s = String(s[arrowRange.upperBound...]).trimmingCharacters(in: .whitespaces)
+    // MARK: - 聚焦块、分支标签与不可访问名字
+
+    /// 一个处于打开状态的聚焦块（`·`、`| tag =>` 或 `case tag =>`）
+    private struct FocusFrame {
+        /// 块起始行的缩进；之后缩进不大于它的非空行意味着块结束
+        let indent: Int
+        let lineNumber: Int
+        /// 块外部的目标数量：块结束时目标数必须回落到该值（即被聚焦的目标已关闭）
+        let baseline: Int
+    }
+
+    private struct FocusPrefix {
+        /// `case`/`|` 指定的分支标签（`·` 为 nil，表示聚焦第一个目标）
+        let tag: String?
+        let names: [String]
+        /// `| tag a b =>` 按顺序绑定新引入的字段；`case tag a b =>` 与 `rename_i` 一样从最近的不可访问假设开始绑定
+        let isAlternative: Bool
+        let rest: String
+    }
+
+    private enum RenameResult {
+        case success(ProofGoal)
+        case failure(String)
+    }
+
+    private func leadingIndent(_ line: String) -> Int {
+        var count = 0
+        for ch in line {
+            if ch == " " { count += 1 } else if ch == "\t" { count += 2 } else { break }
         }
-        return s
+        return count
+    }
+
+    private func parseFocusPrefix(_ line: String) -> FocusPrefix? {
+        if line.hasPrefix("·") {
+            return FocusPrefix(tag: nil, names: [], isAlternative: false, rest: String(line.dropFirst()).trimmingCharacters(in: .whitespaces))
+        }
+        let isCase = line.hasPrefix("case ")
+        let isAlternative = line.hasPrefix("|")
+        guard isCase || isAlternative, let arrow = line.range(of: "=>") else { return nil }
+        let header = String(line[line.index(line.startIndex, offsetBy: isCase ? 5 : 1)..<arrow.lowerBound])
+        let tokens = header.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
+        guard let tag = tokens.first else { return nil }
+        return FocusPrefix(
+            tag: tag,
+            names: Array(tokens.dropFirst()),
+            isAlternative: isAlternative,
+            rest: String(line[arrow.upperBound...]).trimmingCharacters(in: .whitespaces)
+        )
+    }
+
+    /// 给目标中不可访问（✝）的假设命名，并把新名字同步替换到所有假设类型和目标中
+    private func renameInaccessible(in goal: ProofGoal, to names: [String], fromEnd: Bool) -> RenameResult {
+        guard !names.isEmpty else { return .success(goal) }
+        let hiddenIndices = goal.hypotheses.indices.filter { goal.hypotheses[$0].name.contains("✝") }
+        guard names.count <= hiddenIndices.count else {
+            return .failure(t(
+                "Too many variable names: \(names.count) given, but only \(hiddenIndices.count) inaccessible hypotheses can be named.",
+                "变量名过多：提供了 \(names.count) 个名字，但只有 \(hiddenIndices.count) 个不可访问的假设可以命名。"
+            ))
+        }
+        let chosen = fromEnd ? Array(hiddenIndices.suffix(names.count)) : Array(hiddenIndices.prefix(names.count))
+        var hyps = goal.hypotheses
+        var target = goal.target
+        for (offset, index) in chosen.enumerated() {
+            let newName = names[offset]
+            guard newName != "_" else { continue }
+            let oldName = hyps[index].name
+            hyps = hyps.enumerated().map { position, h in
+                Hypothesis(
+                    id: h.id,
+                    name: position == index ? newName : h.name,
+                    type: LeanExpressionParser.replaceWholeWord(in: h.type, word: oldName, with: newName),
+                    isNew: position == index ? true : h.isNew
+                )
+            }
+            target = LeanExpressionParser.replaceWholeWord(in: target, word: oldName, with: newName)
+        }
+        return .success(ProofGoal(id: goal.id, caseTag: goal.caseTag, hypotheses: hyps, target: target))
+    }
+
+    /// 生成 Lean 风格的不可访问名字：`a✝`、`a✝¹`、`a✝²`…
+    private func freshInaccessible(_ base: String, in hypotheses: [Hypothesis]) -> String {
+        let used = Set(hypotheses.map(\.name))
+        let superscripts: [Character] = ["⁰", "¹", "²", "³", "⁴", "⁵", "⁶", "⁷", "⁸", "⁹"]
+        var candidate = "\(base)✝"
+        var idx = 1
+        while used.contains(candidate) {
+            candidate = "\(base)✝" + String(String(idx).compactMap { $0.wholeNumberValue.map { superscripts[$0] } })
+            idx += 1
+        }
+        return candidate
+    }
+
+    /// 近似 Lean 4 的 `trivial`：True、定义相等的等式、上下文中已有的假设，以及它们的合取
+    private func closesByTrivial(_ target: String, hypotheses: [Hypothesis]) -> Bool {
+        if LeanExpressionParser.canonical(target) == "True" { return true }
+        if hypotheses.contains(where: { LeanExpressionParser.semanticallyEqual($0.type, target) }) { return true }
+        if let (lhs, rhs) = LeanExpressionParser.splitTopLevel(target, by: "∧") {
+            return closesByTrivial(lhs, hypotheses: hypotheses) && closesByTrivial(rhs, hypotheses: hypotheses)
+        }
+        if let (lhs, rhs) = LeanExpressionParser.splitTopLevel(target, by: "=") {
+            return LeanExpressionParser.isDefinitionallyEqual(lhs, rhs)
+        }
+        return false
+    }
+
+    /// 用户引用了一个只以不可访问（✝）形式存在的名字时，给出 Lean 命名规则的讲解
+    private func inaccessibleNameHint(for name: String, in goal: ProofGoal) -> (message: String, suggestion: String)? {
+        guard LeanExpressionParser.isSimpleIdentifier(name),
+              !name.contains("."),
+              !goal.hypotheses.contains(where: { $0.name == name }) else { return nil }
+        let hidden = goal.hypotheses.map(\.name).filter { $0.contains("✝") }
+        guard !hidden.isEmpty else { return nil }
+        let list = hidden.map { "`\($0)`" }.joined(separator: ", ")
+        return (
+            t(
+                "Unknown identifier `\(name)`. Names introduced by `induction` / `cases` without `with` are inaccessible in Lean 4 (shown with ✝: \(list)), so they cannot be referenced.",
+                "未知标识符 `\(name)`。在 Lean 4 中，不写 `with` 的 `induction` / `cases` 引入的名字是不可访问的（带 ✝：\(list)），无法在证明中引用。"
+            ),
+            t(
+                "Name them explicitly, e.g. `induction n with` followed by `| zero => …` and `| succ k ih => …`, or `case succ k ih =>`, or `rename_i k ih`.",
+                "请显式命名，例如先写 `induction n with`，再写 `| zero => …` 与 `| succ k ih => …`；或使用 `case succ k ih =>`、`rename_i k ih`。"
+            )
+        )
     }
 
     private func firstWord(_ text: String) -> String {
@@ -1397,7 +1661,7 @@ public final class LeanProofEngine: Sendable {
     }
 
     private func extractCaseVarName(from args: String, branch: String) -> String? {
-        let pattern = branch + #"\s+([A-Za-z_][A-Za-z0-9_']*)"#
+        let pattern = branch + #"\s+([\p{L}_][\p{L}\p{N}_']*)"#
         guard let regex = try? NSRegularExpression(pattern: pattern),
               let match = regex.firstMatch(in: args, range: NSRange(args.startIndex..<args.endIndex, in: args)),
               let range = Range(match.range(at: 1), in: args) else {
@@ -1407,13 +1671,17 @@ public final class LeanProofEngine: Sendable {
     }
 
     private func extractInductionSuccNames(from args: String, existing: [Hypothesis]) -> (String, String) {
-        let pattern = #"succ\s+([A-Za-z_][A-Za-z0-9_']*)\s+([A-Za-z_][A-Za-z0-9_']*)"#
+        let pattern = #"succ\s+([\p{L}_][\p{L}\p{N}_']*)\s+([\p{L}_][\p{L}\p{N}_']*)"#
         if let regex = try? NSRegularExpression(pattern: pattern),
            let match = regex.firstMatch(in: args, range: NSRange(args.startIndex..<args.endIndex, in: args)),
            let r1 = Range(match.range(at: 1), in: args),
            let r2 = Range(match.range(at: 2), in: args) {
             return (String(args[r1]), String(args[r2]))
         }
-        return (freshName("k", in: existing), freshName("ih", in: existing))
+        // 与 Lean 4 一致：未显式命名时，归纳变量与归纳假设都是不可访问的名字（显示为 n✝、a✝），
+        // 需要通过后续的 `| succ k ih =>`、`case succ k ih =>` 或 `rename_i` 命名后才能引用。
+        let stepVar = freshInaccessible("n", in: existing)
+        let ihVar = freshInaccessible("a", in: existing + [Hypothesis(name: stepVar, type: "ℕ")])
+        return (stepVar, ihVar)
     }
 }

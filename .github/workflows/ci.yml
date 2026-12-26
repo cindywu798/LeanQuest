@@ -1,0 +1,109 @@
+name: CI (Build & Tests)
+
+on:
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  swift-core-tests:
+    name: SwiftPM Core Tests (Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.0-noble
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run LeanQuestCore unit tests
+        run: swift test
+
+  ios-xcode-build-and-test:
+    name: Xcode iOS Build & Unit Tests
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select latest stable Xcode
+        run: |
+          XCODE_PATH=$(python3 -c '
+          import glob, os, re
+          cands = []
+          for p in set(os.path.realpath(x) for x in glob.glob("/Applications/Xcode*.app")):
+              base = os.path.basename(p)
+              if re.search(r"beta|release[_-]?candidate|[_-]rc", base, re.I):
+                  continue
+              m = re.match(r"^Xcode_(\d+(?:\.\d+)*)\.app$", base)
+              if m:
+                  cands.append((tuple(int(n) for n in m.group(1).split(".")), p))
+          if cands:
+              print(max(cands)[1])
+          elif os.path.exists("/Applications/Xcode.app"):
+              print(os.path.realpath("/Applications/Xcode.app"))
+          ')
+          test -n "$XCODE_PATH" || { echo "No Xcode found"; exit 1; }
+          echo "Using Xcode: $XCODE_PATH"
+          sudo xcode-select -s "$XCODE_PATH/Contents/Developer"
+          xcodebuild -version
+          echo "iOS SDK: $(xcrun --sdk iphoneos --show-sdk-version)"
+
+      - name: Build iOS Release (Unsigned)
+        run: |
+          xcodebuild build \
+            -project LeanQuest.xcodeproj \
+            -scheme LeanQuest \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            TARGETED_DEVICE_FAMILY=1 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Run Xcode Unit Tests (LeanQuestTests)
+        run: |
+          DEST=$(python3 - <<'PY'
+          import json, re, subprocess, sys
+
+          raw = subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "--json"]).decode()
+          data = json.loads(raw)
+          ios_devices = []
+          for runtime, devs in data.get("devices", {}).items():
+              if "iOS" not in runtime:
+                  continue
+              m = re.search(r"iOS-(\d+)-(\d+)", runtime)
+              ver = (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+              for d in devs:
+                  if d.get("isAvailable"):
+                      ios_devices.append((ver, d["name"], d["udid"]))
+
+          chosen = None
+          for pat in [r"iPhone \d+ Pro", r"iPhone \d+", r"iPhone"]:
+              matches = [x for x in ios_devices if re.search(pat, x[1], re.I)]
+              if matches:
+                  matches.sort(key=lambda x: (x[0], x[1]), reverse=True)
+                  chosen = matches[0]
+                  break
+
+          if chosen:
+              print(f"Selected simulator: {chosen[1]} ({chosen[2]})", file=sys.stderr)
+              print(f"id={chosen[2]}")
+          else:
+              print("No iOS simulator available; falling back to macOS destination", file=sys.stderr)
+              print("platform=macOS")
+          PY
+          )
+          echo "Testing on destination: $DEST"
+          xcodebuild test \
+            -project LeanQuest.xcodeproj \
+            -scheme LeanQuest \
+            -configuration Debug \
+            -destination "$DEST" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""

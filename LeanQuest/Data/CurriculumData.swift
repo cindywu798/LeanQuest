@@ -884,13 +884,12 @@ public enum CurriculumData {
                             id: "c3_4_1",
                             title: lang.t("Proving Existence: Present a Witness", "证明存在性：交出你的见证者（Witness）"),
                             body: lang.t(
-                                "To prove `∃ n : ℕ, n + n = 8`, simply present the concrete witness `4`!\nIn Lean 4 core use `exists 4` (in Mathlib, `use 4`), which turns the goal into `⊢ 4 + 4 = 8`, then close with `rfl`.",
-                                "要证明 `∃ n : ℕ, n + n = 8`，最直接的方式就是亮出具体的数 `4`！\n在 Lean 4 核心中可使用 `exists 4`（在 Mathlib 中常见 `use 4`），目标立刻变成 `⊢ 4 + 4 = 8`，再用 `rfl` 收尾。"
+                                "To prove `∃ n : ℕ, n + n = 8`, simply present the concrete witness `4`!\nIn Lean 4 core use `exists 4` (in Mathlib, `use 4`): it substitutes the witness, giving `⊢ 4 + 4 = 8`, and then automatically tries `trivial`/`rfl`, so this goal is closed right away. Adding another `rfl` afterwards is an error (`no goals to be solved`).",
+                                "要证明 `∃ n : ℕ, n + n = 8`，最直接的方式就是亮出具体的数 `4`！\n在 Lean 4 核心中可使用 `exists 4`（在 Mathlib 中常见 `use 4`），它会代入见证者得到 `⊢ 4 + 4 = 8`，并自动尝试 `trivial`/`rfl`，因此这个目标当场就被关闭了。此时再补一行 `rfl` 反而会报错（`no goals to be solved`）。"
                             ),
                             codeSnippet: """
                             theorem exists_even : ∃ n : ℕ, n + n = 8 := by
                               exists 4
-                              rfl
                             """,
                             callout: lang.t(
                                 "You can even finish in one line with `exact ⟨4, rfl⟩`!",
@@ -903,8 +902,8 @@ public enum CurriculumData {
                             theoremName: "exists_even",
                             declaration: "theorem exists_even : ∃ n : ℕ, n + n = 8 := by",
                             goalDescription: lang.t(
-                                "Provide the natural-number witness and verify the equality with `rfl`.",
-                                "提供合适的自然数见证者，并用 `rfl` 验证等式成立。"
+                                "Provide the natural-number witness; `exists` checks the remaining equality automatically.",
+                                "提供合适的自然数见证者；`exists` 会自动验证剩下的等式。"
                             ),
                             initialGoal: ProofGoal(
                                 hypotheses: [],
@@ -913,15 +912,14 @@ public enum CurriculumData {
                             suggestedTactics: [
                                 TacticChip(label: "exists 4", brief: lang.t("Lean 4 core: supply witness 4", "Lean 4 核心写法：给出见证者 4")),
                                 TacticChip(label: "use 4", brief: lang.t("Mathlib style: supply witness 4", "Mathlib 写法：给出见证者 4")),
-                                TacticChip(label: "rfl", brief: lang.t("Verify 4 + 4 = 8", "验证 4 + 4 = 8")),
                                 TacticChip(label: "exact ⟨4, rfl⟩", brief: lang.t("One-line anonymous constructor", "匿名构造子一步证毕"))
                             ],
                             hints: [
                                 lang.t("Which natural number satisfies `n + n = 8`? Clearly `4`.", "哪一个自然数满足 `n + n = 8`？显然是 `4`。"),
-                                lang.t("Enter `exists 4` (or `use 4`) to reduce the goal to `4 + 4 = 8`.", "输入 `exists 4`（或 `use 4`）把目标替换为 `4 + 4 = 8`。"),
-                                lang.t("Then enter `rfl` to verify the arithmetic!", "接着输入 `rfl` 完成计算验证！")
+                                lang.t("Enter `exists 4` (or `use 4`): the goal becomes `4 + 4 = 8`, which is checked by `rfl` automatically.", "输入 `exists 4`（或 `use 4`）：目标变为 `4 + 4 = 8`，并会被自动用 `rfl` 验证。"),
+                                lang.t("Once the witness is accepted the proof is done — don't add an extra `rfl`, Lean would report `no goals to be solved`.", "见证者被接受后证明就完成了——不要再多写一行 `rfl`，否则 Lean 会报 `no goals to be solved`。")
                             ],
-                            referenceSolution: ["exists 4", "rfl"]
+                            referenceSolution: ["exists 4"]
                         )
                     )
                 )
@@ -1029,22 +1027,23 @@ public enum CurriculumData {
                                 "还记得第 1.4 课吗？`Nat.add` 是对右参数递归的，因此 `n + 0` 按定义就是 `n`，而 `0 + n` 必须等知道 `n` 是 `0` 还是 `k + 1` 才能展开！你可以先试试直接输 `rfl`，看看 Lean 4 的精准反馈。"
                             ),
                             callout: lang.t(
-                                "That's where natural numbers' strongest tool comes in: `induction n`!",
-                                "这时就需要自然数最强大的工具：数学归纳法 `induction n`！"
+                                "That's where natural numbers' strongest tool comes in: `induction n with`!",
+                                "这时就需要自然数最强大的工具：数学归纳法 `induction n with`！"
                             )
                         ),
                         ConceptCard(
                             id: "c4_2_2",
                             title: lang.t("The Two Subgoals of Induction", "归纳法的两个子目标"),
                             body: lang.t(
-                                "Running `induction n` splits the Infoview into two subgoals:\n1. `case zero` (base case): `⊢ 0 + 0 = 0`, closed by `rfl`.\n2. `case succ` (inductive step): introduces `k : ℕ` and `ih : 0 + k = k` to prove `⊢ 0 + (k + 1) = k + 1`.\nUse `rw [Nat.add_succ]` to move `+ 1` outside (`(0 + k) + 1 = k + 1`), then `rw [ih]`!",
-                                "执行 `induction n` 后，Infoview 会瞬间分裂出两个子目标：\n1. `case zero`（奠基步）：`⊢ 0 + 0 = 0`，直接 `rfl`。\n2. `case succ`（归纳步）：获得 `k : ℕ` 与归纳假设 `ih : 0 + k = k`，目标为 `⊢ 0 + (k + 1) = k + 1`。\n用 `rw [Nat.add_succ]` 把括号外移得到 `(0 + k) + 1 = k + 1`，再 `rw [ih]` 大功告成！"
+                                "Induction splits the proof into two subgoals:\n1. `case zero` (base case): `⊢ 0 + 0 = 0`, closed by `rfl`.\n2. `case succ` (inductive step): prove `⊢ 0 + (k + 1) = k + 1` using `ih : 0 + k = k`.\nThe names `k` and `ih` come from the pattern `| succ k ih =>` in `induction n with`. Plain `induction n` only gives inaccessible names (`n✝`, `a✝`) that you cannot type!\nIn the step, `rw [Nat.add_succ]` moves `+ 1` outside (`(0 + k) + 1 = k + 1`), then `rw [ih]`!",
+                                "归纳会把证明分裂成两个子目标：\n1. `case zero`（奠基步）：`⊢ 0 + 0 = 0`，直接 `rfl`。\n2. `case succ`（归纳步）：利用归纳假设 `ih : 0 + k = k` 证明 `⊢ 0 + (k + 1) = k + 1`。\n`k` 与 `ih` 这两个名字来自 `induction n with` 中的模式 `| succ k ih =>`。若只写 `induction n`，Lean 4 只会生成无法引用的匿名名字（`n✝`、`a✝`）！\n归纳步中先用 `rw [Nat.add_succ]` 把括号外移得到 `(0 + k) + 1 = k + 1`，再 `rw [ih]` 大功告成！"
                             ),
                             codeSnippet: """
                             theorem zero_add_demo (n : ℕ) : 0 + n = n := by
-                              induction n
-                              · rfl
-                              · rw [Nat.add_succ]
+                              induction n with
+                              | zero => rfl
+                              | succ k ih =>
+                                rw [Nat.add_succ]
                                 rw [ih]
                             """
                         )
@@ -1054,8 +1053,8 @@ public enum CurriculumData {
                             theoremName: "zero_add_demo",
                             declaration: "theorem zero_add_demo (n : ℕ) : 0 + n = n := by",
                             goalDescription: lang.t(
-                                "Use `induction n` on `n : ℕ` and close both `case zero` and `case succ`!",
-                                "对自然数 `n` 使用 `induction n`，分别完成 `case zero` 与 `case succ` 两个子目标！"
+                                "Use `induction n with` on `n : ℕ` and close both the `zero` and `succ` cases!",
+                                "对自然数 `n` 使用 `induction n with`，分别完成 `zero` 与 `succ` 两个分支！"
                             ),
                             initialGoal: ProofGoal(
                                 hypotheses: [
@@ -1064,21 +1063,23 @@ public enum CurriculumData {
                                 target: "0 + n = n"
                             ),
                             suggestedTactics: [
-                                TacticChip(label: "induction n", brief: lang.t("Induct on natural number n", "对 n 展开数学归纳法")),
-                                TacticChip(label: "rfl", brief: lang.t("Close base case 0 + 0 = 0", "关闭奠基步 0 + 0 = 0")),
-                                TacticChip(label: "rw [Nat.add_succ]", brief: lang.t("Pull + 1 out: (a + k) + 1", "展开 a + (k + 1) = (a + k) + 1")),
-                                TacticChip(label: "rw [ih]", brief: lang.t("Apply inductive hypothesis 0 + k = k", "应用归纳假设 0 + k = k"))
+                                TacticChip(label: "induction n with", brief: lang.t("Induct on natural number n", "对 n 展开数学归纳法")),
+                                TacticChip(label: "| zero => rfl", brief: lang.t("Close base case 0 + 0 = 0", "关闭奠基步 0 + 0 = 0")),
+                                TacticChip(label: "| succ k ih =>", brief: lang.t("Name the predecessor k and the hypothesis ih", "为前驱 k 与归纳假设 ih 命名")),
+                                TacticChip(label: "rw [Nat.add_succ]", insertText: "  rw [Nat.add_succ]", brief: lang.t("Pull + 1 out: (a + k) + 1", "展开 a + (k + 1) = (a + k) + 1")),
+                                TacticChip(label: "rw [ih]", insertText: "  rw [ih]", brief: lang.t("Apply inductive hypothesis 0 + k = k", "应用归纳假设 0 + k = k"))
                             ],
                             hints: [
-                                lang.t("Start with `induction n` and inspect `case zero` and `case succ` in Infoview.", "第一步输入 `induction n`，观察 Infoview 中出现的 `case zero` 和 `case succ`。"),
-                                lang.t("For `case zero` (`0 + 0 = 0`), enter `rfl`.", "对于 `case zero` (`0 + 0 = 0`)，输入 `rfl` 关闭它。"),
-                                lang.t("In `case succ`, run `rw [Nat.add_succ]` followed by `rw [ih]`!", "进入 `case succ` 后，先执行 `rw [Nat.add_succ]`，再执行 `rw [ih]` 即可证毕！")
+                                lang.t("Start with `induction n with` and inspect `case zero` and `case succ` in Infoview.", "第一步输入 `induction n with`，观察 Infoview 中出现的 `case zero` 和 `case succ`。"),
+                                lang.t("For the base case (`0 + 0 = 0`), write `| zero => rfl`.", "奠基步 (`0 + 0 = 0`) 写成 `| zero => rfl`。"),
+                                lang.t("Open the step with `| succ k ih =>` (this names the hypothesis `ih`), then on indented lines run `rw [Nat.add_succ]` followed by `rw [ih]`!", "用 `| succ k ih =>` 进入归纳步（这样归纳假设才叫 `ih`），再在缩进行中先执行 `rw [Nat.add_succ]`，再执行 `rw [ih]` 即可证毕！")
                             ],
                             referenceSolution: [
-                                "induction n",
-                                "rfl",
-                                "rw [Nat.add_succ]",
-                                "rw [ih]"
+                                "induction n with",
+                                "| zero => rfl",
+                                "| succ k ih =>",
+                                "  rw [Nat.add_succ]",
+                                "  rw [ih]"
                             ]
                         )
                     )
@@ -1102,18 +1103,24 @@ public enum CurriculumData {
                             ),
                             codeSnippet: lang.t(
                                 """
-                                -- Inductive step: (a + b) + (k + 1) = a + (b + (k + 1))
-                                rw [Nat.add_succ]
-                                rw [Nat.add_succ]
-                                rw [Nat.add_succ]
-                                rw [ih]
+                                induction c with
+                                | zero => rfl
+                                | succ k ih =>
+                                  -- Goal: (a + b) + (k + 1) = a + (b + (k + 1))
+                                  rw [Nat.add_succ]
+                                  rw [Nat.add_succ]
+                                  rw [Nat.add_succ]
+                                  rw [ih]
                                 """,
                                 """
-                                -- 归纳步目标: (a + b) + (k + 1) = a + (b + (k + 1))
-                                rw [Nat.add_succ]
-                                rw [Nat.add_succ]
-                                rw [Nat.add_succ]
-                                rw [ih]
+                                induction c with
+                                | zero => rfl
+                                | succ k ih =>
+                                  -- 归纳步目标: (a + b) + (k + 1) = a + (b + (k + 1))
+                                  rw [Nat.add_succ]
+                                  rw [Nat.add_succ]
+                                  rw [Nat.add_succ]
+                                  rw [ih]
                                 """
                             )
                         )
@@ -1123,8 +1130,8 @@ public enum CurriculumData {
                             theoremName: "my_add_assoc",
                             declaration: "theorem my_add_assoc (a b c : ℕ) : (a + b) + c = a + (b + c) := by",
                             goalDescription: lang.t(
-                                "Induct on `c` and combine `Nat.add_succ` with `ih` to prove associativity of addition.",
-                                "对 `c` 展开数学归纳，结合 `Nat.add_succ` 与归纳假设 `ih` 证明自然数加法结合律。"
+                                "Induct on `c` with `induction c with`, name the hypothesis via `| succ k ih =>`, and combine `Nat.add_succ` with `ih`.",
+                                "用 `induction c with` 对 `c` 归纳，通过 `| succ k ih =>` 命名归纳假设，再结合 `Nat.add_succ` 与 `ih` 证明结合律。"
                             ),
                             initialGoal: ProofGoal(
                                 hypotheses: [
@@ -1135,24 +1142,26 @@ public enum CurriculumData {
                                 target: "(a + b) + c = a + (b + c)"
                             ),
                             suggestedTactics: [
-                                TacticChip(label: "induction c", brief: lang.t("Induct on rightmost variable c", "对最右侧变量 c 归纳")),
-                                TacticChip(label: "rfl", brief: lang.t("Base case simplifies to a + b", "奠基步两边均化简为 a + b")),
-                                TacticChip(label: "rw [Nat.add_succ]", brief: lang.t("Pull + 1 out once", "向外提取一次 + 1")),
-                                TacticChip(label: "rw [Nat.add_succ, Nat.add_succ, Nat.add_succ]", brief: lang.t("Pull + 1 out three times", "连续提取三次 + 1")),
-                                TacticChip(label: "rw [ih]", brief: lang.t("Close using inductive hypothesis", "用归纳假设闭合证明"))
+                                TacticChip(label: "induction c with", brief: lang.t("Induct on rightmost variable c", "对最右侧变量 c 归纳")),
+                                TacticChip(label: "| zero => rfl", brief: lang.t("Base case simplifies to a + b", "奠基步两边均化简为 a + b")),
+                                TacticChip(label: "| succ k ih =>", brief: lang.t("Name the predecessor k and the hypothesis ih", "为前驱 k 与归纳假设 ih 命名")),
+                                TacticChip(label: "rw [Nat.add_succ]", insertText: "  rw [Nat.add_succ]", brief: lang.t("Pull + 1 out once", "向外提取一次 + 1")),
+                                TacticChip(label: "rw [Nat.add_succ, Nat.add_succ, Nat.add_succ]", insertText: "  rw [Nat.add_succ, Nat.add_succ, Nat.add_succ]", brief: lang.t("Pull + 1 out three times", "连续提取三次 + 1")),
+                                TacticChip(label: "rw [ih]", insertText: "  rw [ih]", brief: lang.t("Close using inductive hypothesis", "用归纳假设闭合证明"))
                             ],
                             hints: [
-                                lang.t("Start with `induction c` to create `case zero` and `case succ`.", "先输入 `induction c` 生成 `case zero` 和 `case succ`。"),
-                                lang.t("In `case zero`, `(a + b) + 0 = a + (b + 0)` closes immediately with `rfl`.", "`case zero` 中 `(a + b) + 0 = a + (b + 0)` 直接 `rfl` 关闭。"),
-                                lang.t("In `case succ`, apply `rw [Nat.add_succ]` three times to get `((a + b) + k) + 1 = (a + (b + k)) + 1`, then `rw [ih]`!", "`case succ` 中连续应用三次 `rw [Nat.add_succ]`，将两边整理为 `((a + b) + k) + 1 = (a + (b + k)) + 1`，最后 `rw [ih]`！")
+                                lang.t("Start with `induction c with` to create `case zero` and `case succ`.", "先输入 `induction c with` 生成 `case zero` 和 `case succ`。"),
+                                lang.t("In the base case, `(a + b) + 0 = a + (b + 0)` closes immediately: `| zero => rfl`.", "奠基步中 `(a + b) + 0 = a + (b + 0)` 直接关闭：`| zero => rfl`。"),
+                                lang.t("After `| succ k ih =>`, apply `rw [Nat.add_succ]` three times to get `((a + b) + k) + 1 = (a + (b + k)) + 1`, then `rw [ih]`!", "写下 `| succ k ih =>` 后，连续应用三次 `rw [Nat.add_succ]`，将两边整理为 `((a + b) + k) + 1 = (a + (b + k)) + 1`，最后 `rw [ih]`！")
                             ],
                             referenceSolution: [
-                                "induction c",
-                                "rfl",
-                                "rw [Nat.add_succ]",
-                                "rw [Nat.add_succ]",
-                                "rw [Nat.add_succ]",
-                                "rw [ih]"
+                                "induction c with",
+                                "| zero => rfl",
+                                "| succ k ih =>",
+                                "  rw [Nat.add_succ]",
+                                "  rw [Nat.add_succ]",
+                                "  rw [Nat.add_succ]",
+                                "  rw [ih]"
                             ]
                         )
                     )
